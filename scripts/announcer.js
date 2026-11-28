@@ -26,7 +26,7 @@ const OUT = path.join(ROOT, 'public', 'voice');
 const WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen', 'Twenty'];
 const word = (n) => (n <= 20 ? WORDS[n] : `${n < 30 ? 'Twenty' : 'Thirty'}${n % 10 ? '-' + WORDS[n % 10].toLowerCase() : ''}`);
 const LINES = {
-	hello: ['Good evening, high rollers! Welcome to roulette night!'],
+	hello: ['Good evening, high rollers! Welcome to casino night!'],
 	place: ['Place your bets!', 'Ladies and gentlemen, place your bets!', 'The table is open. Get those chips down!'],
 	nmb: ['No more bets!'],
 	final: ["Time's up! This is the final spin of the round!"],

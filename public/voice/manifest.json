@@ -2,7 +2,7 @@
  "voice": "David - Sports Arena Announcer",
  "voice_id": "DduhIyyKkOosbP8VefhP",
  "model": "eleven_v4",
- "made": "2026-11-26T15:04:31.503Z",
+ "made": "2026-11-28T05:44:02.223Z",
  "clips": {
   "hello": [
    "hello-0.mp3"
