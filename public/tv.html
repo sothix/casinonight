@@ -38,10 +38,12 @@
 	@keyframes blink { to { opacity: 0.45; } }
 	#histWrap { flex: 1; min-width: 0; }
 	#history { display: flex; gap: 6px; align-items: center; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); margin-top: 6px; }
-	#join { flex: none; display: flex; align-items: center; gap: 12px; text-align: right; padding: 6px 14px 6px 6px; border: 1px dashed var(--edge2); border-radius: 14px; }
+	/* the Wi-Fi QR (with WIFI_PASSWORD in .env), the address, then the game's QR */
+	#join { flex: none; display: flex; align-items: center; gap: 12px; text-align: center; padding: 6px; border: 1px dashed var(--edge2); border-radius: 14px; }
+	#joinText { padding: 0 4px; }
 	.qrBox { flex: none; background: #fff; border-radius: 8px; overflow: hidden; }
 	.qrBox svg { display: block; width: 100%; height: 100%; }
-	#joinQR, #joinWifiQR { width: 70px; height: 70px; } /* the Wi-Fi one (WIFI_PASSWORD in .env) comes first */
+	#joinQR, #joinWifiQR { width: 70px; height: 70px; }
 	/* the big "scan to join" card (admin page switch, or J on this keyboard) */
 	.joinBig {
 		position: absolute;
@@ -313,7 +315,7 @@
 		</div>
 		<div id="countdown" hidden><div class="label">Bets close in</div><div id="cdVal"></div></div>
 		<div id="histWrap"><div class="label" id="histLabel">Last numbers</div><div id="history"></div></div>
-		<div id="join"><div id="joinWifiQR" class="qrBox" hidden></div><div id="joinQR" class="qrBox"></div><div><div class="label" id="joinLabel">Join on your phone</div><b id="joinAddr"></b></div></div>
+		<div id="join"><div id="joinWifiQR" class="qrBox" hidden></div><div id="joinText"><div class="label" id="joinLabel">Join on your phone</div><b id="joinAddr"></b></div><div id="joinQR" class="qrBox"></div></div>
 		<button class="btn hbtn gameBtn" data-g="roulette" title="Show the roulette table (G)">🎡</button>
 		<button class="btn hbtn gameBtn" data-g="bj" title="Show the blackjack table (G)">🃏</button>
 		<button class="btn hbtn gameBtn" data-g="pk" title="Show the Three Card Poker table (G)">♠</button>
@@ -351,10 +353,10 @@
 				<div id="tvPkMsg"></div>
 				<div class="bjtSeats" id="tvPkSeats"></div>
 				<div class="feltSide l">
-					<div class="payTable"><b>PAIR PLUS</b><span>Straight flush</span><i>40 to 1</i><span>Three of a kind</span><i>30 to 1</i><span>Straight</span><i>6 to 1</i><span>Flush</span><i>4 to 1</i><span>Pair</span><i>1 to 1</i></div>
+					<div class="payTable"><b>ANTE BONUS</b><span>Straight flush</span><i>5 to 1</i><span>Three of a kind</span><i>4 to 1</i><span>Straight</span><i>1 to 1</i></div>
 				</div>
 				<div class="feltSide">
-					<div class="payTable"><b>ANTE BONUS</b><span>Straight flush</span><i>5 to 1</i><span>Three of a kind</span><i>4 to 1</i><span>Straight</span><i>1 to 1</i></div>
+					<div class="payTable"><b>PAIR PLUS</b><span>Straight flush</span><i>40 to 1</i><span>Three of a kind</span><i>30 to 1</i><span>Straight</span><i>6 to 1</i><span>Flush</span><i>4 to 1</i><span>Pair</span><i>1 to 1</i></div>
 				</div>
 			</div>
 		</div>
@@ -1103,8 +1105,8 @@
 			$('#joinBig').classList.toggle('two', !!svg);
 			$('#joinBigWifiStep').hidden = !svg;
 			$('#joinBigWifiQR').innerHTML = $('#joinWifiQR').innerHTML = svg;
-			$('#joinWifiQR').hidden = !svg; // the small one in the header too: the Wi-Fi first, then the game
-			$('#joinLabel').textContent = svg ? `📶 ${wifi.length <= 12 ? wifi + ' ' : ''}Wi-Fi, then the game` : 'Join on your phone';
+			$('#joinWifiQR').hidden = !svg; // the small one in the header too: the Wi-Fi on the left, the game on the right
+			$('#joinLabel').textContent = svg ? `← 📶 ${wifi.length <= 12 ? wifi + ' ' : ''}Wi-Fi · game →` : 'Join on your phone →';
 			$('#joinBigWifiNet').textContent = svg ? '📶 ' + wifi : '';
 			$('#joinBigWifi').hidden = !wifi || !!svg; // the name alone, when there's no Wi-Fi QR
 			$('#joinBigWifiName').textContent = wifi;

@@ -44,6 +44,15 @@ only to the TV page, never to the phones or the admin page, but anyone who can s
 Safari says the server "stopped responding". Android's Chrome also asks once to allow local network
 access, so say yes.
 
+**Staying joined:** a phone that has joined stays joined for 7 days, through server restarts and new rounds,
+so it can close the page and scan the code again without a new word. Its login is kept by the browser it
+joined in, but the server also remembers the phone's Wi-Fi device (its MAC address and its address on your
+network, which this laptop can see; kept only as a scrambled hash in `data/state.json`). So if the phone
+opens the game in another browser (a QR scanner's own viewer, then Safari or Chrome), it goes straight in as
+the same player, and the admin Log says "…'s phone came back in another browser". Phones use a private
+Wi-Fi address for each network, usually the same every time; if it changes (the phone forgot the Wi-Fi,
+or its private address is set to rotate), or its address on the network does, it just needs a new word.
+
 ## A night
 
 A **round** is one game: everyone starts with the same cash, it ends at the time you set, and the best
@@ -65,6 +74,10 @@ balance wins the prize. Each **spin** of the wheel is one bet-and-spin inside th
    re-ranks. **Next spin** opens the betting again.
 7. At the end time bets close; chips already down get one last spin, then the round is over and the TV
    shows the podium. Hand out the prize, then **Start a new round**: everyone goes back to the same cash.
+
+**Topping everyone up**: admin page → Players → **Give everyone chips**. Type an amount and **+ Add to every
+player** adds it to every current player's balance (one line in the Log). A player's own **+ Add**, **− Take**
+and **Set balance** change just them.
 
 **The bet feed**: as players bet, the TV pops up a line about it in the bottom corner — "Alex fancies 17
 straight up", "Jo dips a toe in the water", "Priya is going big with this one! $100 on 17", and in red
@@ -197,7 +210,7 @@ game's name, curved in Hobo in plain faded white (`public/felt-blackjack.png`, `
 tan versions with the dog's dark outline are kept as `art/felt-logo/felt-*-tan.png`); the
 dealer's cards, "Place your bets!" and the seats go over them, like a printed felt. The two ends of each TV
 table have that game's rules, either side of her (blackjack's payouts on the left and the dealer rule on the
-right; poker's Pair Plus pay table on the left and Ante Bonus on the right), above the players' seats so a
+right; poker's Ante Bonus pay table on the left and Pair Plus on the right), above the players' seats so a
 full table doesn't cover them. The lettering is drawn into the
 pictures, so the TVs and phones don't need the Hobo font (it's only needed to make them again, and isn't
 included here: it's a commercial font, so put your own copy at `art/felt-logo/hobo.ttf`). How faded it is: `opacity` in the `.feltLogo` (0.4), `.feltName` (0.4) and `.feltSide` (0.62) rules in
@@ -214,7 +227,10 @@ one-colour chip logo.
 - The server decides everything: the spin (a fair random number, drawn only after bets close), the
   payouts and the balances. A phone can only ask to place or take back its own chips while bets are open.
 - A join code is a word that works **once**, for 10 minutes. Joining signs out that player's other phone,
-  so a code can't be shared or reused. The admin can sign a phone out at any time.
+  so a code can't be shared or reused. The admin can sign a phone out at any time. A phone only comes back
+  by its Wi-Fi device while its login still stands: signing it out, a new word on another phone, removing
+  the player, or 7 days ends that too. Its MAC address and its network address must both match, so two
+  phones behind a Wi-Fi extender that shows them with one MAC address are still told apart.
 - Wrong codes or admin passwords lock that device out for a while after 5 tries, and 15 wrong join codes
   in the room pause joining for 2 minutes (the admin page says so), so a cheat with several phones
   can't keep guessing words.
@@ -226,6 +242,7 @@ one-colour chip logo.
 ## Files
 
 - `server.js`: the server (no packages). `public/`: the TV, phone and admin pages and their shared code.
+- `lan-device.js`: finds a phone's Wi-Fi MAC address in this laptop's network table, to know it again.
 - `data/state.json`: players, balances and history, saved as you play, so a restart picks up where it
   left off. Delete the `data` folder to start a fresh night (all balances go).
 - `.env` (copy `.env.example`): the admin password (and `PORT=` to use another port, `WIFI_PASSWORD=` for the TV's Wi-Fi QR code).

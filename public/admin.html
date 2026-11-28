@@ -219,6 +219,14 @@
 		<div class="card">
 			<h2>Players <small id="pCount"></small></h2>
 			<div id="plist"></div>
+			<div id="allBox" hidden>
+				<h3>Give everyone chips</h3>
+				<form id="allForm" class="row" autocomplete="off">
+					<input id="allAmt" type="number" inputmode="decimal" min="0" step="any" placeholder="Amount" style="width: 140px" />
+					<button class="btn primary" type="submit">+ Add to every player</button>
+				</form>
+				<div class="note" style="margin-top: 6px">Adds this to the balance of every player at the table now.</div>
+			</div>
 			<h3>Add a player</h3>
 			<form id="addForm" autocomplete="off">
 				<label class="field">Name<input id="aName" maxlength="20" placeholder="Name" /></label>
@@ -406,6 +414,16 @@
 			$('#aName').value = '';
 			nextColor = true;
 			$('#aName').focus(); // ready for the next one
+		});
+	});
+	$('#allForm').addEventListener('submit', (e) => {
+		e.preventDefault();
+		const box = $('#allAmt'), amount = Number(box.value), n = S.players.length;
+		if (box.value === '' || !Number.isFinite(amount) || amount <= 0) return toast('Type an amount first', 'bad'), box.focus();
+		if (!confirm(`Add ${m$(amount)} to all ${n} player${n === 1 ? '' : 's'}?`)) return;
+		run('/api/admin/players/add-all', { amount }, (r) => {
+			box.value = '';
+			toast(`${m$(amount)} added to ${r.count} player${r.count === 1 ? '' : 's'}`);
 		});
 	});
 	let nextColor = true;
@@ -915,6 +933,7 @@
 		// players (in the order they were added, so a row doesn't move while you're typing in it)
 		const order = ranked(S.players), list = $('#plist'), places = new Map(order.map((p) => [p.id, p]));
 		$('#pCount').textContent = `${S.players.length} player${S.players.length === 1 ? '' : 's'}`;
+		$('#allBox').hidden = !S.players.length;
 		const keep = new Set(S.players.map((p) => p.id));
 		list.querySelectorAll('.prow').forEach((row) => keep.has(row.dataset.id) || row.remove());
 		S.players.forEach((p, i) => {

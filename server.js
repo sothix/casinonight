@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import { BET, WHEEL, round2, isPocket, lbl } from './public/bets.js';
 import { ROOT, loadEnv } from './env.js';
 import { JOIN_WORDS } from './join-words.js';
+import { macOf } from './lan-device.js';
 import { createBlackjack, newBj } from './blackjack.js';
 import { createPoker, newPk } from './poker.js';
 
@@ -178,14 +179,37 @@ function sessionOf(req, role) {
 const expired = (s) => Date.now() - s.created > (s.role === 'admin' ? ADMIN_HOURS * 3600e3 : PHONE_DAYS * 86400e3);
 function startSession(res, role, playerId = null) {
 	const t = crypto.randomBytes(32).toString('base64url');
-	state.sessions[sha(t)] = { role, playerId, created: Date.now() };
+	const s = (state.sessions[sha(t)] = { role, playerId, created: Date.now() });
 	const maxAge = role === 'admin' ? ADMIN_HOURS * 3600 : PHONE_DAYS * 86400;
 	res.setHeader('Set-Cookie', `${COOKIE[role]}=${t}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`);
+	return s;
 }
 function endSessions(test) {
 	for (const [k, s] of Object.entries(state.sessions)) if (test(s)) delete state.sessions[k];
 }
 const phoneSignedIn = (pid) => Object.values(state.sessions).some((s) => s.role === 'player' && s.playerId === pid && !expired(s));
+
+// A phone's cookie lives in one browser: open the game in another one on the same phone (a QR scanner's own
+// viewer, then Safari or Chrome) and it has none. So a phone's login also remembers its Wi-Fi device: its MAC
+// address and its IP on this network (lan-device.js), kept only as a hash. Both must match, so two phones
+// behind a Wi-Fi extender that shows them with one MAC are still told apart by their IPs.
+async function deviceOf(req) {
+	const ip = String(req.socket.remoteAddress || '').replace(/^::ffff:/i, '');
+	let mac = await macOf(ip);
+	// tests (on this laptop, where there's no MAC): a made-up one, or the one a test asks for
+	if (process.env.CASINONIGHT_TEST_HOOKS === '1') mac = String(req.headers['x-test-mac'] || '').slice(0, 40) || (ip.startsWith('127.') ? 'test-loopback' : mac);
+	return mac ? sha(`device|${mac}|${ip}`) : null;
+}
+const rejoinAt = new Map(); // ip -> when it last asked (a try every second or two, not a stream of lookups)
+/** a phone with a working login opened the game: note its Wi-Fi device if it's new to this login (it joined
+ * before the server noted devices, or its address on the network changed), so another browser knows it too */
+async function rememberDevice(req, key) {
+	const device = await deviceOf(req), s = state.sessions[key];
+	if (!device || !s || s.device === device) return;
+	for (const x of Object.values(state.sessions)) if (x.device === device) delete x.device; // this phone is this player now
+	s.device = device;
+	save();
+}
 
 // join codes only live in memory: a restart just means the admin makes a new one
 const joinCodes = new Map(); // code -> { playerId, expiresAt }
@@ -666,6 +690,15 @@ function updatePlayer(body) {
 		if (after !== before) log(`Balance: ${p.name} ${money(before)} → ${money(after)} (admin)`);
 	}
 }
+/** the same top-up for every player there is now (e.g. a bonus for the second half of the night) */
+function addToEveryone(body) {
+	const amount = cleanMoney(body.amount, 'The amount');
+	if (!amount) throw fail(400, 'Type an amount of more than 0');
+	if (!state.players.length) throw fail(409, 'There are no players yet');
+	for (const p of state.players) p.balance = round2(p.balance + amount);
+	log(`Balance: ${money(amount)} added to all ${state.players.length} players (admin)`);
+	return state.players.length;
+}
 function removePlayer(id) {
 	const p = playerById(id);
 	if (!p) throw fail(404, 'No such player');
@@ -868,6 +901,7 @@ function openStream(req, res, url) {
 	const keyFor = (role) => sessionOf(req, role)?.key ?? (cookies[COOKIE[role]] ? 'stale' : null);
 	const c = { res, tv: as === 'tv' };
 	if (as === 'play') c.playerKey = keyFor('player');
+	if (c.playerKey && c.playerKey !== 'stale') rememberDevice(req, c.playerKey).catch(() => {}); // never stops the stream
 	if (as === 'admin') c.adminKey = keyFor('admin');
 	res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/event-stream', Connection: 'keep-alive' });
 	res.write('retry: 2000\n\n');
@@ -970,6 +1004,7 @@ async function handlePost(req, res, pathname) {
 		if (paused) throw fail(429, `Joining is paused for ${paused}s after too many wrong codes — ask the host`);
 		const wait = lockedFor(ip);
 		if (wait) throw fail(429, `Too many wrong codes — try again in ${wait}s`);
+		const device = await deviceOf(req); // looked up first: nothing below waits, so a code can't be used twice
 		const code = String(body.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 		const j = joinCodes.get(code);
 		if (!j || j.expiresAt < Date.now() || !playerById(j.playerId)) {
@@ -981,8 +1016,30 @@ async function handlePost(req, res, pathname) {
 		failures.delete(ip);
 		joinCodes.delete(code); // a code works once
 		endSessions((s) => s.role === 'player' && s.playerId === j.playerId); // one phone per player
-		startSession(res, 'player', j.playerId);
+		const s = startSession(res, 'player', j.playerId);
+		if (device) {
+			// this phone is this player now: an earlier player's login on it keeps working in its own browser,
+			// but another browser on this phone gets this player
+			for (const x of Object.values(state.sessions)) if (x.device === device) delete x.device;
+			s.device = device;
+		}
 		log(`${playerById(j.playerId).name} joined on a phone`);
+		changed();
+		return sendJson(res, 200, { ok: true });
+	}
+	if (pathname === '/api/rejoin') {
+		// a phone with no working cookie asks first: if it's the Wi-Fi device a player joined on (and that login
+		// still stands - not signed out, not replaced by a new code, not run out), it's let straight back in
+		if (Date.now() - (rejoinAt.get(ip) || 0) < 1500) throw fail(429, 'Wait a moment and try again');
+		rejoinAt.set(ip, Date.now());
+		const device = await deviceOf(req);
+		const known = device && Object.values(state.sessions).filter((x) => x.role === 'player' && x.device === device && !expired(x) && playerById(x.playerId));
+		const was = known && known.sort((a, b) => b.created - a.created)[0];
+		if (!was) throw fail(404, 'This phone isn\'t joined yet — type the word the host gives you');
+		const s = startSession(res, 'player', was.playerId);
+		s.device = device;
+		s.created = was.created; // it runs out when the phone's first login does
+		log(`${playerById(was.playerId).name}'s phone came back in another browser (same Wi-Fi device)`);
 		changed();
 		return sendJson(res, 200, { ok: true });
 	}
@@ -1031,6 +1088,7 @@ async function handlePost(req, res, pathname) {
 			log('Admin password changed');
 		} else if (action === 'player/add') reply.id = addPlayer(body).id;
 		else if (action === 'player/update') updatePlayer(body);
+		else if (action === 'players/add-all') reply.count = addToEveryone(body);
 		else if (action === 'player/remove') removePlayer(String(body.id));
 		else if (action === 'player/voice') {
 			// how to say the name (blank = the name itself), and/or record it again (a take you didn't like)

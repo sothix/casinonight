@@ -388,6 +388,16 @@
 	}
 	$('#bJoin').addEventListener('click', join);
 	$('#code').addEventListener('keydown', (e) => e.key === 'Enter' && join());
+	// before asking for a word: this phone may have joined already in another browser (a QR scanner's own
+	// viewer, then Safari or Chrome), and the server knows it by its Wi-Fi device. Asked once per page load.
+	let rejoin = 'todo'; // 'todo' -> 'asking' -> 'done'
+	function tryRejoin() {
+		rejoin = 'asking';
+		api('/api/rejoin').then(
+			() => ((rejoin = 'done'), live.reconnect()), // the stream again, with the cookie it just got
+			() => ((rejoin = 'done'), render()) // not known: the join card
+		);
+	}
 
 	// ---------------------------------------------------------------- which game this phone shows
 	let game = ['bj', 'pk'].includes(localStorage.getItem('rn.game')) ? localStorage.getItem('rn.game') : 'roulette';
@@ -671,6 +681,7 @@
 		const me = S.me;
 		if (!me?.id) {
 			$('#gameView').hidden = true;
+			if (rejoin !== 'done') return rejoin === 'todo' && tryRejoin(); // no join card while the server checks
 			$('#joinView').hidden = false;
 			$('#signedOut').hidden = !me?.signedOut;
 			return;
