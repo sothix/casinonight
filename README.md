@@ -249,3 +249,24 @@ one-colour chip logo.
   Restart the server after changing it.
 - `index.html`: the stand-alone board with no server, for a night without Wi-Fi (also at `/offline`).
 - `.htaccess`: stops Apache (e.g. WAMP) from handing out `.env` or the saved data, if this folder is in its `www`.
+
+## Licence and disclaimer
+
+The code is free to use, copy and change under the [MIT licence](LICENSE). It comes **as is, with no warranty
+of any kind**, and its author is not liable for anything that comes from using it. The licence has the exact
+words.
+
+- It's a party game played with pretend chips. It takes no real money, pays none out, and isn't meant for real
+  gambling. If your night has prizes, check what's allowed where you live first.
+- You run it at your own risk. You're responsible for the laptop, your Wi-Fi and `.env` (the admin password
+  and the ElevenLabs key).
+- Not affiliated with ElevenLabs.
+
+These files keep their own terms, not MIT:
+
+- The Original Surfer font (`fonts/`, `art/felt-logo/`): the SIL Open Font License 1.1, in `fonts/OFL.txt`.
+- The announcer's voice (`public/voice/`, `voice-packs/` and the name clips it records) and the ElevenLabs
+  sound effects in `public/sounds/`: made with ElevenLabs, under ElevenLabs' terms.
+- The recording of a real spin (`Roulette_ball_drop_spinning.mp3`, `public/sounds/spin-0.mp3`): the terms of
+  wherever it came from.
+- Hobo isn't included: it's a commercial font.

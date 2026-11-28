@@ -1,6 +1,7 @@
 {
   "name": "casinonight",
   "private": true,
+  "license": "MIT",
   "version": "1.0.0",
   "description": "CasinoNight: roulette, blackjack and Three Card Poker for a party - a TV screen, betting on phones, and an admin page",
   "type": "module",
