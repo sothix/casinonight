@@ -1,0 +1,17 @@
+{
+ "model": "eleven_text_to_sound_v3",
+ "rollModel": "eleven_text_to_sound_v2",
+ "made": "2026-11-26T13:01:17.514Z",
+ "spin": [
+  "spin-0.mp3"
+ ],
+ "roll": [
+  "roll-0.mp3",
+  "roll-1.mp3"
+ ],
+ "drop": [
+  "drop-0.mp3",
+  "drop-1.mp3",
+  "drop-2.mp3"
+ ]
+}

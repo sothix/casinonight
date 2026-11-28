@@ -1,0 +1,1861 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CasinoNight · Payout Board</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230f6b3a'/%3E%3Ccircle cx='32' cy='32' r='18' fill='%23d7262e'/%3E%3Ctext x='32' y='40' font-size='22' text-anchor='middle' fill='white' font-family='serif'%3E00%3C/text%3E%3C/svg%3E" />
+<style>
+	:root {
+		--bg: #06120c;
+		--panel: #0b1d13;
+		--panel2: #102a1d;
+		--edge: #1f3f2d;
+		--edge2: #2b5a40;
+		--text: #f3f1e7;
+		--muted: #93ab9b;
+		--gold: #ffd54a;
+		--line: #e9d65c;
+		--red: #d7262e;
+		--black: #121212;
+		--green: #0f8a43;
+		--ok: #7ee08a;
+		--bad: #ff7a7a;
+	}
+	* { box-sizing: border-box; }
+	html, body {
+		margin: 0;
+		height: 100%;
+		background: radial-gradient(ellipse at 50% 40%, #0b2417 0%, var(--bg) 70%);
+		color: var(--text);
+		font-family: system-ui, 'Segoe UI', Roboto, Arial, sans-serif;
+		overflow: hidden;
+		-webkit-user-select: none;
+		user-select: none;
+	}
+	button { font: inherit; color: inherit; }
+	input { user-select: text; }
+	kbd {
+		font: 600 11px/1 ui-monospace, Consolas, monospace;
+		padding: 3px 5px;
+		border: 1px solid rgba(255, 255, 255, 0.22);
+		border-bottom-width: 2px;
+		border-radius: 5px;
+		color: var(--muted);
+		background: rgba(0, 0, 0, 0.2);
+	}
+	#app { display: flex; flex-direction: column; height: 100vh; }
+
+	/* ---------- header ---------- */
+	header {
+		display: flex;
+		align-items: center;
+		gap: clamp(10px, 1.4vw, 26px);
+		padding: 10px 18px;
+		background: linear-gradient(#0f2a1c, #0a1c12);
+		border-bottom: 1px solid var(--edge);
+		min-height: 84px;
+	}
+	#result { display: flex; align-items: center; gap: 14px; flex: none; width: clamp(300px, 27vw, 480px); }
+	.ball {
+		flex: none;
+		width: 64px;
+		height: 64px;
+		border-radius: 50%;
+		display: grid;
+		place-items: center;
+		font: 600 32px/1 'Times New Roman', Times, serif;
+		color: #fff;
+		background: #163a27;
+		border: 3px solid var(--line);
+		box-shadow: inset 0 -6px 10px rgba(0, 0, 0, 0.35), 0 0 0 4px rgba(233, 214, 92, 0.12);
+	}
+	.ball.red { background: radial-gradient(circle at 35% 30%, #f0525a, var(--red) 60%, #9c141b); }
+	.ball.black { background: radial-gradient(circle at 35% 30%, #4a4a4a, #151515 60%, #000); }
+	.ball.green { background: radial-gradient(circle at 35% 30%, #2fbf6e, var(--green) 60%, #075a2a); }
+	.ball.empty { color: var(--muted); border-style: dashed; }
+	.ball.typing { color: var(--gold); border-color: var(--gold); animation: blink 1s steps(2) infinite; }
+	@keyframes blink { 50% { border-color: transparent; } }
+	#rBig { font: 600 clamp(16px, 1.35vw, 24px)/1.15 Georgia, 'Times New Roman', serif; letter-spacing: 0.02em; }
+	#rSmall { color: var(--muted); font-size: clamp(12px, 0.85vw, 15px); margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	#result > div:last-child { min-width: 0; }
+	#rSmall b { color: var(--gold); }
+
+	#histWrap { flex: 1; min-width: 0; }
+	.hlabel { font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin-bottom: 6px; }
+	#history {
+		display: flex;
+		gap: 6px;
+		align-items: center;
+		overflow: hidden;
+		-webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
+		mask-image: linear-gradient(90deg, #000 85%, transparent);
+	}
+	.hb {
+		flex: none;
+		width: 30px;
+		height: 30px;
+		border-radius: 50%;
+		display: grid;
+		place-items: center;
+		font: 600 14px/1 'Times New Roman', serif;
+		color: #fff;
+		border: 2px solid rgba(255, 255, 255, 0.14);
+	}
+	.hb.first { width: 40px; height: 40px; font-size: 19px; border-color: var(--gold); }
+	.hb.red { background: var(--red); }
+	.hb.black { background: #111; }
+	.hb.green { background: var(--green); }
+	.hempty { color: var(--muted); font-size: 13px; font-style: italic; }
+
+	#totals { flex: none; text-align: right; min-width: 150px; }
+	#totLabel { font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
+	#totVal { font: 700 clamp(22px, 2vw, 36px)/1.1 Georgia, serif; color: var(--gold); }
+	#totVal.dim { color: var(--text); opacity: 0.8; }
+	#totSub { font-size: 12px; color: var(--muted); }
+
+	.hbtns { display: flex; gap: 8px; flex: none; }
+	.btn {
+		background: linear-gradient(#18392a, #122c20);
+		border: 1px solid var(--edge2);
+		border-radius: 12px;
+		padding: 10px 14px;
+		font-weight: 600;
+		cursor: pointer;
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		transition: background 0.15s, transform 0.08s, border-color 0.15s;
+		white-space: nowrap;
+	}
+	.btn:hover { background: linear-gradient(#21503a, #183d2c); border-color: #3c7a57; }
+	.btn:active { transform: translateY(1px); }
+	.btn.primary {
+		background: linear-gradient(#ffe07a, #e0b232);
+		border-color: #ffe9a0;
+		color: #2a1d00;
+		box-shadow: 0 4px 18px rgba(255, 213, 74, 0.25);
+	}
+	.btn.primary:hover { background: linear-gradient(#ffe891, #ebbe41); }
+	.btn.primary kbd { color: #5a4300; border-color: rgba(0, 0, 0, 0.25); background: rgba(255, 255, 255, 0.3); }
+	.btn.icon { padding: 10px 12px; font-size: 18px; line-height: 1; }
+	.btn.danger { border-color: #7a2a2a; color: #ffb4b4; background: linear-gradient(#3a1a1a, #2a1212); }
+
+	/* ---------- board ---------- */
+	#boardWrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 10px 14px 6px; }
+	#board { width: 100%; height: 100%; display: block; touch-action: manipulation; }
+	#board text { pointer-events: none; }
+	#board .ln { fill: none; stroke: var(--line); stroke-width: 3.5; stroke-linejoin: round; stroke-linecap: round; }
+	#board .ln.thin { stroke-width: 2; opacity: 0.85; }
+	#board .nc { stroke: rgba(0, 0, 0, 0.35); stroke-width: 1.5; }
+	#board .nc.red { fill: var(--red); }
+	#board .nc.black { fill: var(--black); }
+	#board .num { fill: #fff; font-family: 'Times New Roman', Times, serif; font-size: 44px; text-anchor: middle; }
+	#board .num.dd { letter-spacing: -2px; }
+	#board .zc { fill: none; stroke: #fff; stroke-width: 3; }
+	#board .lab { fill: #f4f1e4; font-family: 'Times New Roman', Times, serif; font-size: 36px; text-anchor: middle; }
+	#board .lab.w { letter-spacing: 3px; }
+	#board .dia.red { fill: var(--red); stroke: #111; stroke-width: 2; }
+	#board .dia.black { fill: #111; stroke: var(--line); stroke-width: 2; }
+	#board .hl { fill: rgba(255, 255, 255, 0.2); }
+	#board .hlm { fill: rgba(255, 213, 74, 0.32); }
+	#board .winfill { fill: rgba(255, 213, 74, 0.3); stroke: var(--gold); stroke-width: 4; }
+	#board .wincell { fill: rgba(255, 213, 74, 0.3); }
+	#board .winframe { fill: none; stroke: var(--gold); stroke-width: 5; filter: url(#glow); }
+	#board .pulse { animation: pulse 1.5s ease-in-out infinite; }
+	@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+	#board .hint { fill: rgba(255, 213, 74, 0.15); stroke: var(--gold); stroke-width: 3; stroke-dasharray: 5 4; }
+	#board .dolly { transform-box: fill-box; transform-origin: center; animation: drop 0.42s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+	#board .dolly-ghost { opacity: 0.45; }
+	@keyframes drop { from { transform: scale(1.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+	#board .chip text { font-family: system-ui, Arial, sans-serif; font-weight: 800; text-anchor: middle; }
+	#board .chip.lose { opacity: 0.33; }
+	#board .chip.ghost { opacity: 0.62; }
+	#board .chip.ghost.ok > circle:first-child { stroke: var(--ok); stroke-width: 4; }
+	#board .chip.ghost.bad > circle:first-child { stroke: var(--bad); stroke-width: 4; }
+	#board .halo { fill: none; stroke: var(--gold); stroke-width: 4; }
+	#board .xmark circle { fill: #b71c1c; stroke: #fff; stroke-width: 2; }
+	#board .xmark path { stroke: #fff; stroke-width: 2.4; stroke-linecap: round; }
+	#board .erase-ring { fill: rgba(255, 80, 80, 0.15); stroke: var(--bad); stroke-width: 4; stroke-dasharray: 6 4; }
+	/* Payouts only: a gold card on the winning number, a gold tag with the odds on every other winning spot */
+	#board .qcell { fill: url(#goldGrad); stroke: #fff3b0; stroke-width: 3; filter: url(#shadow); }
+	#board .qnum { font-family: 'Times New Roman', Times, serif; font-size: 48px; font-weight: 700; text-anchor: middle; }
+	#board .qpay { font-family: system-ui, Arial, sans-serif; font-size: 19px; font-weight: 800; fill: #3a2a00; text-anchor: middle; }
+	#board .odds { animation: fadein 0.35s 0.12s both; }
+	#board .odds rect { fill: url(#goldGrad); stroke: #5a4400; stroke-width: 1.5; filter: url(#shadow); }
+	#board .odds text { font-family: system-ui, Arial, sans-serif; font-size: 16px; font-weight: 800; fill: #2a1d00; text-anchor: middle; }
+	@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+
+	/* ---------- toolbar ---------- */
+	#toolbar {
+		display: flex;
+		align-items: center;
+		gap: clamp(10px, 1.2vw, 22px);
+		padding: 8px 18px;
+		background: linear-gradient(#0c2117, #0a1c12);
+		border-top: 1px solid var(--edge);
+	}
+	.seg { display: flex; background: #0a1c12; border: 1px solid var(--edge2); border-radius: 12px; padding: 3px; gap: 3px; flex: none; }
+	.seg button {
+		background: none;
+		border: 0;
+		color: var(--muted);
+		padding: 8px 14px;
+		font-weight: 600;
+		cursor: pointer;
+		border-radius: 9px;
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		transition: background 0.15s, color 0.15s;
+	}
+	.seg button:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
+	.seg button.on { background: linear-gradient(#f3df6e, #d9ba38); color: #1d1600; box-shadow: 0 2px 10px rgba(255, 213, 74, 0.25); }
+	.seg button.on kbd { color: #4a3b00; border-color: rgba(0, 0, 0, 0.25); background: rgba(255, 255, 255, 0.25); }
+	.seg button.cue { color: var(--text); animation: cue 1.4s ease-in-out infinite; }
+	@keyframes cue { 50% { box-shadow: inset 0 0 0 2px var(--gold), 0 0 16px rgba(255, 213, 74, 0.45); } }
+	#activeP { display: flex; align-items: center; gap: 10px; flex: none; min-width: 150px; }
+	#activeP small { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
+	#activeP b { font-size: 16px; }
+	.chipdot {
+		flex: none;
+		width: 30px;
+		height: 30px;
+		border-radius: 50%;
+		background:
+			radial-gradient(circle, var(--pc) 0 50%, transparent 51%),
+			repeating-conic-gradient(var(--pe) 0 15deg, var(--pc) 15deg 45deg);
+		border: 2px solid rgba(0, 0, 0, 0.45);
+		box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+	}
+	.chipdot.sm { width: 20px; height: 20px; border-width: 1.5px; }
+	#denoms { display: flex; gap: 8px; flex: none; }
+	#denomLabel { display: none; flex: none; }
+	#denomLabel small { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
+	#denomLabel b { font-size: 16px; }
+	.denom {
+		width: 48px;
+		height: 48px;
+		border-radius: 50%;
+		cursor: pointer;
+		font: 800 14px/1 system-ui, Arial, sans-serif;
+		color: var(--pi);
+		border: 2px solid rgba(0, 0, 0, 0.45);
+		background:
+			radial-gradient(circle, var(--pc) 0 54%, transparent 55%),
+			repeating-conic-gradient(var(--pe) 0 15deg, var(--pc) 15deg 45deg);
+		box-shadow: 0 3px 6px rgba(0, 0, 0, 0.5);
+		transition: transform 0.12s, box-shadow 0.12s;
+		opacity: 0.7;
+	}
+	.denom:hover { opacity: 1; transform: translateY(-2px); }
+	.denom.on { opacity: 1; transform: translateY(-3px); box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--gold), 0 6px 14px rgba(0, 0, 0, 0.6); }
+	#hint { flex: 1; min-width: 0; text-align: right; color: var(--muted); font-size: clamp(13px, 0.9vw, 16px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	#hint b { color: var(--text); }
+	#hint .ok { color: var(--ok); font-weight: 700; }
+	#hint .bad { color: var(--bad); font-weight: 700; }
+	#hint .chipdot { display: inline-block; vertical-align: -4px; margin: 0 4px 0 6px; }
+
+	/* ---------- player cards ---------- */
+	#players {
+		display: grid;
+		grid-template-columns: repeat(var(--cols, 10), minmax(0, 1fr));
+		gap: 10px;
+		padding: 10px 14px 14px;
+		height: 25vh;
+		min-height: 180px;
+		background: var(--panel);
+	}
+	#players.two { height: 36vh; grid-template-rows: 1fr 1fr; }
+	.card {
+		position: relative;
+		background: linear-gradient(180deg, #123221, #0e271a);
+		border: 2px solid var(--edge);
+		border-radius: 16px;
+		padding: 12px 12px 8px;
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+		min-width: 0;
+		cursor: pointer;
+		overflow: hidden;
+		transition: border-color 0.15s, box-shadow 0.15s, opacity 0.2s, transform 0.12s;
+	}
+	.card::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 5px; background: var(--pc); opacity: 0.9; }
+	.card:hover { border-color: #3c7a57; }
+	.card.active {
+		border-color: var(--pc);
+		box-shadow: 0 0 0 2px var(--pc), 0 0 26px color-mix(in srgb, var(--pc) 40%, transparent);
+		background: linear-gradient(180deg, #17402b, #10301f);
+		transform: translateY(-2px);
+	}
+	.marker-set .card:not(.winner):not(.active) { opacity: 0.6; }
+	.card.winner { background: linear-gradient(180deg, #3a3210, #1d2a12); }
+	.card.winner:not(.active) { border-color: #8a7420; }
+	.ch { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: clamp(13px, 0.95vw, 17px); }
+	.nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 4px; }
+	.nm[contenteditable='true'] { background: #0a1c12; outline: 2px solid var(--gold); padding: 0 4px; cursor: text; user-select: text; }
+	.amt { font: 700 clamp(19px, 1.75vw, 34px)/1.1 Georgia, serif; margin-top: 8px; color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.amt.pend { color: var(--text); font-size: clamp(16px, 1.3vw, 24px); }
+	.amt.pend small, .amt small { font: 500 12px system-ui, sans-serif; color: var(--muted); margin-left: 4px; }
+	.amt.none { color: var(--muted); font-size: clamp(14px, 1.1vw, 20px); font-weight: 500; }
+	.sub { font-size: clamp(11px, 0.72vw, 13px); color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.sub b { color: var(--text); }
+	.card ul { list-style: none; margin: 6px 0 0; padding: 0; overflow: auto; flex: 1; min-height: 0; font-size: clamp(11px, 0.72vw, 13px); scrollbar-width: thin; }
+	.card li { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 6px; padding: 3px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+	.card li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.card li b { font-weight: 600; white-space: nowrap; }
+	.card li.win b { color: var(--ok); }
+	.card li.lose { opacity: 0.5; }
+	.card li.lose span { text-decoration: line-through; }
+	.amt.pend.over { color: var(--bad); }
+	.bal {
+		display: flex;
+		align-items: baseline;
+		gap: 6px;
+		margin-top: 5px;
+		padding-top: 6px;
+		border-top: 1px solid rgba(255, 255, 255, 0.09);
+		font-size: clamp(11px, 0.78vw, 14px);
+		color: var(--muted);
+		white-space: nowrap;
+		overflow: hidden;
+	}
+	.bal b { color: var(--text); font-size: 1.12em; }
+	.bal.neg b { color: var(--bad); }
+	.bal span { margin-left: auto; font-weight: 700; }
+	.bal .up { color: var(--ok); }
+	.bal .down { color: var(--bad); }
+
+	/* ---------- Payouts only view ---------- */
+	#quick { display: none; padding: 6px 18px 12px; background: var(--panel); max-height: 38vh; overflow: auto; }
+	body.quick #quick { display: block; }
+	body.quick #denomLabel { display: block; }
+	body.quick #players,
+	body.quick #modes,
+	body.quick #activeP,
+	body.quick #totals,
+	body.quick #bClear,
+	body.quick #gChips { display: none; }
+	#qtable { width: 100%; border-collapse: collapse; font-size: clamp(13px, 0.95vw, 17px); font-variant-numeric: tabular-nums; }
+	#qtable th {
+		font-size: 11px;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.1em;
+		color: var(--muted);
+		text-align: right;
+		padding: 6px 12px;
+		border-bottom: 1px solid var(--edge2);
+		white-space: nowrap;
+	}
+	#qtable th small { display: block; font-size: 12px; text-transform: none; letter-spacing: 0; color: var(--text); font-weight: 600; }
+	#qtable td { padding: 5px 12px; text-align: right; border-bottom: 1px solid rgba(255, 255, 255, 0.06); white-space: nowrap; }
+	#qtable th:first-child, #qtable td:first-child { text-align: left; width: 38%; white-space: normal; }
+	#qtable td.spots b { color: var(--gold); font-weight: 700; margin-right: 4px; }
+	#qtable td.pays { color: var(--gold); font-weight: 800; }
+	#qtable td.amt1 { color: var(--text); font-weight: 700; }
+	#qtable tr.none td { color: var(--muted); font-style: italic; text-align: left; }
+	#qtable tbody tr:hover td { background: rgba(255, 255, 255, 0.03); }
+
+	/* ---------- wheel simulator ---------- */
+	#wheelOverlay {
+		position: fixed;
+		inset: 0;
+		z-index: 40;
+		display: grid;
+		place-items: center;
+		background: radial-gradient(ellipse at center, rgba(4, 22, 13, 0.8), rgba(0, 0, 0, 0.92));
+		backdrop-filter: blur(4px);
+		cursor: pointer;
+	}
+	#wheelOverlay[hidden] { display: none; }
+	.wheelBox { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+	#wheelSvg { width: min(70vh, 86vw); height: min(70vh, 86vw); filter: drop-shadow(0 30px 60px rgba(0, 0, 0, 0.75)); }
+	#wheelSvg .wnum { fill: #fff; font-family: 'Times New Roman', Times, serif; font-size: 17px; font-weight: 700; text-anchor: middle; }
+	#wheelResult { min-height: 76px; display: flex; align-items: center; gap: 18px; font: 600 28px Georgia, serif; }
+	#wheelResult .ball { width: 76px; height: 76px; font-size: 38px; animation: pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+	#wheelResult small { display: block; font: 500 15px system-ui, sans-serif; color: var(--muted); margin-top: 4px; }
+	#wheelHint { color: var(--muted); font-size: 14px; min-height: 18px; }
+	@keyframes pop { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+	body.nowheel #bSpin { display: none; }
+	.btn.cue { animation: cue 1.4s ease-in-out infinite; }
+
+	/* ---------- toast ---------- */
+	#toast {
+		position: fixed;
+		left: 50%;
+		top: 96px;
+		transform: translate(-50%, -12px);
+		opacity: 0;
+		transition: opacity 0.2s, transform 0.2s;
+		background: #102a1d;
+		border: 1px solid var(--edge2);
+		padding: 11px 20px;
+		border-radius: 14px;
+		pointer-events: none;
+		z-index: 50;
+		box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+		font-weight: 600;
+	}
+	#toast.show { opacity: 1; transform: translate(-50%, 0); }
+	#toast.bad { border-color: #b44; background: #2a1414; }
+
+	/* ---------- settings ---------- */
+	dialog {
+		background: linear-gradient(#11301f, #0c2417);
+		color: var(--text);
+		border: 1px solid var(--edge2);
+		border-radius: 20px;
+		padding: 0;
+		width: min(820px, 94vw);
+		max-height: 92vh;
+		box-shadow: 0 30px 90px rgba(0, 0, 0, 0.65);
+	}
+	dialog::backdrop { background: rgba(0, 0, 0, 0.62); backdrop-filter: blur(3px); }
+	dialog form { padding: 24px 28px; overflow: auto; max-height: 92vh; }
+	dialog h2 { margin: 0 0 4px; font: 600 26px Georgia, serif; }
+	dialog h3 { margin: 22px 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
+	#ptable { width: 100%; border-collapse: collapse; }
+	#ptable th { text-align: left; font-size: 11px; color: var(--muted); font-weight: 600; padding: 0 6px 6px; text-transform: uppercase; letter-spacing: 0.08em; }
+	#ptable td { padding: 3px 6px; }
+	#ptable th.r { text-align: right; }
+	dialog input[type='text'].num { width: 104px; text-align: right; font-variant-numeric: tabular-nums; }
+	#ptable input.num[data-f='balance'] { color: var(--gold); font-weight: 700; }
+	dialog input[type='text'] {
+		background: #0a1c12;
+		border: 1px solid var(--edge2);
+		color: var(--text);
+		border-radius: 9px;
+		padding: 8px 11px;
+		width: 100%;
+		font: inherit;
+	}
+	dialog input[type='text']:focus { outline: 2px solid var(--gold); outline-offset: 0; border-color: transparent; }
+	dialog input[type='color'] { width: 46px; height: 34px; border: 0; background: none; padding: 0; cursor: pointer; }
+	dialog input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--gold); }
+	.chk { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); font-size: 14px; cursor: pointer; }
+	.row { display: flex; gap: 16px; }
+	.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+	.checks { display: flex; flex-direction: column; gap: 8px; }
+	.checks .chk { color: var(--text); }
+	.keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 14px; color: #cfdcd3; align-items: center; }
+	.keys > div:nth-child(odd) { white-space: nowrap; }
+	.odds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 14px; font-size: 14px; color: #cfdcd3; }
+	.odds b { color: var(--gold); }
+	.actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; flex-wrap: wrap; }
+	.actions .spacer { flex: 1; }
+</style>
+</head>
+<body>
+<div id="app">
+	<header>
+		<div id="result">
+			<div id="ball" class="ball empty">?</div>
+			<div>
+				<div id="rBig"></div>
+				<div id="rSmall"></div>
+			</div>
+		</div>
+		<div id="histWrap">
+			<div class="hlabel" id="histLabel">Last numbers</div>
+			<div id="history"></div>
+		</div>
+		<div id="totals">
+			<div id="totLabel">Total to pay</div>
+			<div id="totVal">—</div>
+			<div id="totSub"></div>
+		</div>
+		<div class="hbtns">
+			<button class="btn" id="bUndo" title="Undo (Z or Ctrl+Z)">↶ Undo</button>
+			<button class="btn" id="bClear" title="Take every chip off the board">Clear chips</button>
+			<button class="btn" id="bSpin" title="Spin the virtual wheel: it places the marker (S)">◉ Spin <kbd>S</kbd></button>
+			<button class="btn primary" id="bNext" title="Record this spin and clear the board (N)">Next spin <kbd>N</kbd></button>
+			<button class="btn icon" id="bSettings" title="Players, chip values &amp; shortcuts">⚙</button>
+			<button class="btn icon" id="bFS" title="Full screen (F)">⛶</button>
+		</div>
+	</header>
+
+	<main id="boardWrap">
+		<svg id="board" viewBox="0 0 1500 590" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"></svg>
+	</main>
+
+	<div id="toolbar">
+		<div class="seg" id="views">
+			<button data-view="players" title="Players, chips and balances (V)">Players</button>
+			<button data-view="payouts" title="Just the marker, with what every winning spot pays (V)">Payouts only <kbd>V</kbd></button>
+		</div>
+		<div class="seg" id="modes">
+			<button data-mode="chips" title="Place chips for the selected player (C)">● Chips <kbd>C</kbd></button>
+			<button data-mode="marker" title="After the spin: place the winning-number marker (M)">◎ Marker <kbd>M</kbd></button>
+			<button data-mode="erase" title="Take chips off (X)">✕ Remove <kbd>X</kbd></button>
+		</div>
+		<div id="activeP"></div>
+		<div id="denomLabel"><small>Chart</small><b>Chip value</b></div>
+		<div id="denoms"></div>
+		<div id="hint"></div>
+	</div>
+
+	<footer id="players"></footer>
+	<section id="quick"><table id="qtable"></table></section>
+</div>
+
+<div id="toast"></div>
+
+<div id="wheelOverlay" hidden>
+	<div class="wheelBox">
+		<svg id="wheelSvg" viewBox="-250 -250 500 500" xmlns="http://www.w3.org/2000/svg"></svg>
+		<div id="wheelResult"></div>
+		<div id="wheelHint"></div>
+	</div>
+</div>
+
+<dialog id="settings">
+	<form method="dialog">
+		<h2>CasinoNight settings</h2>
+		<div style="color: var(--muted); font-size: 14px">Everything saves as you type, and stays after a refresh.</div>
+
+		<h3>Players</h3>
+		<div class="row" style="align-items: flex-end; margin-bottom: 14px">
+			<label class="field">Everyone starts with<input type="text" inputmode="decimal" class="num" id="sStartAll" placeholder="e.g. 100" /></label>
+			<button type="button" class="btn" id="sApplyStart">Apply to all players</button>
+			<div style="flex: 1; font-size: 13px; color: var(--muted); align-self: center">
+				Balances change at every <b>Next spin</b>: winnings are added and chips on losing spots are taken off. Type over a balance to correct it (a rebuy, or after counting chips).
+			</div>
+		</div>
+		<table id="ptable"></table>
+
+		<h3>Chips &amp; money</h3>
+		<div class="row">
+			<label class="field" style="flex: 2">Chip values (comma separated)<input type="text" id="sDenoms" /></label>
+			<label class="field" style="flex: 1">Currency symbol<input type="text" id="sCur" maxlength="4" /></label>
+			<label class="field" style="flex: 1">Spin lasts (seconds)<input type="text" inputmode="numeric" class="num" id="sSpinSecs" /></label>
+		</div>
+
+		<h3>Board</h3>
+		<div class="checks">
+			<label class="chk"><input type="checkbox" id="sHints" /> Show the winning split / corner / street spots on the board</label>
+			<label class="chk"><input type="checkbox" id="sDim" /> Fade out chips that are on losing spots</label>
+			<label class="chk"><input type="checkbox" id="sWheel" /> Wheel simulator: a <b>Spin</b> button (<kbd>S</kbd>) that spins a virtual double-zero wheel and places the marker</label>
+		</div>
+
+		<h3>Payouts (double-zero wheel)</h3>
+		<div class="odds">
+			<div>Straight <b>35:1</b></div><div>Split <b>17:1</b></div><div>Street / Trio <b>11:1</b></div><div>Corner <b>8:1</b></div>
+			<div>Top line 0-00-1-2-3 <b>6:1</b></div><div>Six line <b>5:1</b></div><div>Column / Dozen <b>2:1</b></div><div>Red, Odd, 1–18… <b>1:1</b></div>
+		</div>
+
+		<h3>How to run a spin</h3>
+		<div class="keys">
+			<div><kbd>Q</kbd> … <kbd>P</kbd></div><div><b>1.</b> Select player 1–10 (the top letter row), or tap their card below the board</div>
+			<div>Click</div><div><b>2.</b> Tap their chips onto the board · right-click or Shift+click takes one off · the mouse wheel adds / removes</div>
+			<div><kbd>1</kbd><kbd>7</kbd> <kbd>Enter</kbd></div><div><b>3.</b> After the spin, type the winning number (0–36 or 00) — or press <kbd>M</kbd> and tap it. The payouts appear on the cards</div>
+			<div><kbd>S</kbd></div><div>Or spin the virtual wheel instead (when it's on, under Board): it lands on a number and places the marker</div>
+			<div><kbd>N</kbd></div><div><b>4.</b> Next spin: balances are updated, the number goes into the history and the board clears for the next bets</div>
+			<div><kbd>[</kbd> <kbd>]</kbd></div><div>Smaller / bigger chip value</div>
+			<div><kbd>C</kbd> <kbd>M</kbd> <kbd>X</kbd></div><div>Chips / Marker / Remove mode</div>
+			<div><kbd>Z</kbd> <kbd>Backspace</kbd></div><div>Undo (also <kbd>Ctrl</kbd>+<kbd>Z</kbd>)</div>
+			<div><kbd>V</kbd></div><div>Payouts only: no players or chips, just the marker, with what every winning spot pays and a payout chart for the chip value</div>
+			<div><kbd>F</kbd></div><div>Full screen</div>
+			<div>Double-click a name</div><div>Rename that player right on their card</div>
+		</div>
+
+		<div class="actions">
+			<button type="button" class="btn danger" id="sReset">Reset everything</button>
+			<button type="button" class="btn" id="sClearHist">Clear history &amp; balances</button>
+			<span class="spacer"></span>
+			<button class="btn primary" value="close">Done</button>
+		</div>
+	</form>
+</dialog>
+
+<script>
+(() => {
+	'use strict';
+
+	// ================================================================ numbers & helpers
+	const DZ = 37; // "00"
+	const RED = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+	const KEYS = 'QWERTYUIOP';
+	const STORE = 'rouletteNight.v1';
+	const lbl = (n) => (n === DZ ? '00' : String(n));
+	const colorOf = (n) => (n === 0 || n === DZ ? 'green' : RED.has(n) ? 'red' : 'black');
+	const round2 = (v) => Math.round(v * 100) / 100;
+	const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+	const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+	const sum = (arr, f) => round2(arr.reduce((t, x) => t + f(x), 0));
+	const trimNum = (v) => String(round2(v));
+
+	/** perceived brightness 0..1 of a #rrggbb colour */
+	function lum(hex) {
+		const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+		if (!m) return 0;
+		const v = parseInt(m[1], 16);
+		return (0.299 * ((v >> 16) & 255) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255;
+	}
+	const chipVars = (c) => {
+		const light = lum(c) > 0.6;
+		return `--pc:${c};--pe:${light ? 'rgba(0,0,0,.5)' : 'rgba(255,255,255,.92)'};--pi:${light ? '#151515' : '#fff'}`;
+	};
+	const chipLabel = (v) => (v >= 1e6 ? trimNum(v / 1e6) + 'M' : v >= 1000 ? trimNum(v / 1000) + 'K' : trimNum(v));
+
+	// ================================================================ board geometry (SVG units)
+	// Landscape, as the felt sits on the table: 0 / 00 on the left, 3-6-9…36 along the top row,
+	// 1-4-7…34 along the bottom row next to the dozens, "2 to 1" columns on the right.
+	const ZW = 100, CW = 100, CH = 110, DH = 90;
+	const GX = ZW, G12 = GX + 12 * CW, GRID_H = 3 * CH;
+	const BOARD_W = G12 + CW, BOARD_H = GRID_H + 2 * DH;
+	const OX = 50, OY = 38, VB_W = BOARD_W + 2 * OX, VB_H = BOARD_H + OY + 42;
+	const S = 26; // thickness of a split / street hot strip
+	const K = 34; // size of a corner / six line / trio hot square
+	const R = 23; // chip radius
+	const CHEV = -14; // the zero box's pointed left edge
+	const numAt = (c, r) => 3 * c + 3 - r; // c = 0..11 left to right, r = 0..2 top to bottom
+
+	// ================================================================ every bet on the layout
+	const ODDS = { straight: 35, split: 17, street: 11, trio: 11, corner: 8, five: 6, line: 5, column: 2, dozen: 2, even: 1 };
+	const BETS = [];
+	const BET = {};
+	const rc = (cx, cy, w, h) => ({ x: cx - w / 2, y: cy - h / 2, w, h });
+
+	function add(type, id, nums, name, cx, cy, hot, z) {
+		const b = { type, id, nums, name, cx, cy, hot, z, odds: ODDS[type], outside: type === 'column' || type === 'dozen' || type === 'even' };
+		BETS.push(b);
+		BET[id] = b;
+	}
+
+	(function buildBets() {
+		for (let c = 0; c < 12; c++)
+			for (let r = 0; r < 3; r++) {
+				const n = numAt(c, r), x = GX + c * CW, y = r * CH;
+				add('straight', 'n' + n, [n], 'Straight ' + n, x + CW / 2, y + CH / 2, { x, y, w: CW, h: CH }, 0);
+			}
+		add('straight', 'n00', [DZ], 'Straight 00', ZW / 2, GRID_H / 4, { x: CHEV, y: 0, w: ZW - CHEV, h: GRID_H / 2 }, 0);
+		add('straight', 'n0', [0], 'Straight 0', ZW / 2, (GRID_H * 3) / 4, { x: CHEV, y: GRID_H / 2, w: ZW - CHEV, h: GRID_H / 2 }, 0);
+
+		[[2, 1, 'Column 1–34'], [1, 2, 'Column 2–35'], [0, 3, 'Column 3–36']].forEach(([r, k, name]) => {
+			const nums = range(1, 36).filter((n) => n % 3 === k % 3);
+			add('column', 'col' + k, nums, name, G12 + CW / 2, r * CH + CH / 2, { x: G12, y: r * CH, w: CW, h: CH }, 0);
+		});
+		['1st 12', '2nd 12', '3rd 12'].forEach((name, d) => {
+			const x = GX + d * 4 * CW;
+			add('dozen', 'doz' + (d + 1), range(12 * d + 1, 12 * d + 12), name, x + 2 * CW, GRID_H + DH / 2, { x, y: GRID_H, w: 4 * CW, h: DH }, 0);
+		});
+		[
+			['low', '1 to 18', (n) => n <= 18],
+			['even', 'Even', (n) => n % 2 === 0],
+			['red', 'Red', (n) => RED.has(n)],
+			['black', 'Black', (n) => !RED.has(n)],
+			['odd', 'Odd', (n) => n % 2 === 1],
+			['high', '19 to 36', (n) => n >= 19]
+		].forEach(([id, name, f], k) => {
+			const x = GX + k * 2 * CW;
+			add('even', id, range(1, 36).filter(f), name, x + CW, GRID_H + DH * 1.5, { x, y: GRID_H + DH, w: 2 * CW, h: DH }, 0);
+		});
+
+		// splits across (same row) and up/down (same column)
+		for (let c = 0; c < 11; c++)
+			for (let r = 0; r < 3; r++) {
+				const a = numAt(c, r), b = numAt(c + 1, r), cx = GX + (c + 1) * CW, cy = r * CH + CH / 2;
+				add('split', `s${a}-${b}`, [a, b], `Split ${a}/${b}`, cx, cy, rc(cx, cy, S, CH), 1);
+			}
+		for (let c = 0; c < 12; c++)
+			for (let r = 0; r < 2; r++) {
+				const a = numAt(c, r + 1), b = numAt(c, r), cx = GX + c * CW + CW / 2, cy = (r + 1) * CH;
+				add('split', `s${a}-${b}`, [a, b], `Split ${a}/${b}`, cx, cy, rc(cx, cy, CW, S), 1);
+			}
+		// streets sit on the line between the bottom row and the dozens
+		for (let c = 0; c < 12; c++) {
+			const a = 3 * c + 1, cx = GX + c * CW + CW / 2;
+			add('street', 'st' + a, [a, a + 1, a + 2], `Street ${a}–${a + 2}`, cx, GRID_H, rc(cx, GRID_H, CW, S), 1);
+		}
+		// the zeros
+		add('split', 's0-00', [0, DZ], 'Split 0/00', ZW / 2, GRID_H / 2, { x: CHEV, y: GRID_H / 2 - S / 2, w: ZW - CHEV, h: S }, 1);
+		add('split', 's00-3', [DZ, 3], 'Split 00/3', ZW, CH / 2, rc(ZW, CH / 2, S, CH), 1);
+		add('split', 's00-2', [DZ, 2], 'Split 00/2', ZW, CH * 1.25, rc(ZW, CH * 1.25, S, CH / 2), 1);
+		add('split', 's0-2', [0, 2], 'Split 0/2', ZW, CH * 1.75, rc(ZW, CH * 1.75, S, CH / 2), 1);
+		add('split', 's0-1', [0, 1], 'Split 0/1', ZW, CH * 2.5, rc(ZW, CH * 2.5, S, CH), 1);
+		// corners, six lines, trios, top line
+		for (let c = 0; c < 11; c++)
+			for (let r = 0; r < 2; r++) {
+				const nums = [numAt(c, r), numAt(c + 1, r), numAt(c, r + 1), numAt(c + 1, r + 1)].sort((a, b) => a - b);
+				const cx = GX + (c + 1) * CW, cy = (r + 1) * CH;
+				add('corner', 'c' + nums.join('-'), nums, 'Corner ' + nums.join('/'), cx, cy, rc(cx, cy, K, K), 2);
+			}
+		for (let c = 0; c < 11; c++) {
+			const a = 3 * c + 1, cx = GX + (c + 1) * CW;
+			add('line', 'l' + a, range(a, a + 5), `Six line ${a}–${a + 5}`, cx, GRID_H, rc(cx, GRID_H, K, K), 2);
+		}
+		add('trio', 't00-2-3', [DZ, 2, 3], 'Trio 00/2/3', ZW, CH, rc(ZW, CH, K, K), 2);
+		add('trio', 't0-00-2', [0, DZ, 2], 'Trio 0/00/2', ZW, CH * 1.5, rc(ZW, CH * 1.5, K, K), 2);
+		add('trio', 't0-1-2', [0, 1, 2], 'Trio 0/1/2', ZW, CH * 2, rc(ZW, CH * 2, K, K), 2);
+		add('five', 'five', [0, DZ, 1, 2, 3], 'Top line 0/00/1/2/3', ZW, GRID_H, rc(ZW, GRID_H, K, K), 2);
+	})();
+
+	const DRAW = BETS.slice().sort((a, b) => a.z - b.z); // chips drawn bottom → top
+	const HIT = DRAW.slice().reverse(); // hit tested top → bottom
+
+	// ================================================================ state (kept in localStorage)
+	const DEFAULT_COLORS = ['#e53935', '#1e88e5', '#fdd835', '#8e24aa', '#fb8c00', '#ec6fa9', '#f5f5f5', '#26272b', '#00bcd4', '#8d6e63'];
+	function defaults() {
+		return {
+			// balance = start + net; net changes at every Next spin (winnings in, chips on losing spots out)
+			players: DEFAULT_COLORS.map((color, i) => ({ name: 'Player ' + (i + 1), color, playing: true, start: 0, net: 0 })),
+			active: 0,
+			denom: 5,
+			view: 'players', // 'payouts' = just the marker, with what every winning spot pays
+			mode: 'chips', // a spin goes: chips first, then the marker
+			marker: null,
+			bets: {}, // betId -> { playerIndex: amount }
+			history: [], // newest first: { n, win, back }
+			settings: { denoms: [1, 5, 10, 25, 100], currency: '$', hints: true, dim: true, wheel: true, spinSeconds: 7 }
+		};
+	}
+	function load() {
+		const d = defaults();
+		try {
+			const o = JSON.parse(localStorage.getItem(STORE) || 'null');
+			if (!o || typeof o !== 'object') return d;
+			if (Array.isArray(o.players))
+				d.players.forEach((p, i) => {
+					const q = o.players[i] || {};
+					if (typeof q.name === 'string') p.name = q.name;
+					if (/^#[0-9a-f]{6}$/i.test(q.color)) p.color = q.color;
+					if (typeof q.playing === 'boolean') p.playing = q.playing;
+					if (Number.isFinite(q.start)) p.start = q.start;
+					if (Number.isFinite(q.net)) p.net = q.net;
+				});
+			for (const k of Object.keys(d.settings)) if (o.settings && k in o.settings) d.settings[k] = o.settings[k];
+			if (!(d.settings.spinSeconds >= 3 && d.settings.spinSeconds <= 30)) d.settings.spinSeconds = 7;
+			if (!Array.isArray(d.settings.denoms) || !d.settings.denoms.length) d.settings.denoms = defaults().settings.denoms;
+			if (Number.isInteger(o.marker) && o.marker >= 0 && o.marker <= DZ) d.marker = o.marker;
+			if (['marker', 'chips', 'erase'].includes(o.mode)) d.mode = o.mode;
+			if (['players', 'payouts'].includes(o.view)) d.view = o.view;
+			if (Number.isInteger(o.active) && o.active >= 0 && o.active < 10) d.active = o.active;
+			if (o.denom > 0) d.denom = o.denom;
+			if (Array.isArray(o.history)) d.history = o.history.filter((h) => h && Number.isInteger(h.n));
+			if (o.bets && typeof o.bets === 'object')
+				for (const [id, st] of Object.entries(o.bets)) {
+					if (!BET[id] || !st) continue;
+					const clean = {};
+					for (const [p, a] of Object.entries(st)) if (+p >= 0 && +p < 10 && a > 0) clean[p] = a;
+					if (Object.keys(clean).length) d.bets[id] = clean;
+				}
+		} catch (e) {
+			/* a broken save just starts fresh */
+		}
+		return d;
+	}
+	let state = load();
+	const save = () => {
+		try {
+			localStorage.setItem(STORE, JSON.stringify(state));
+		} catch (e) {
+			/* private mode etc. */
+		}
+	};
+	const nameOf = (i) => (state.players[i].name || '').trim() || 'Player ' + (i + 1);
+	const money = (v) => (v < 0 ? '-' : '') + state.settings.currency + Math.abs(round2(v)).toLocaleString(undefined, { maximumFractionDigits: 2 });
+	const balanceOf = (p) => round2(p.start + p.net);
+	/** "$100", "100", "1,000.50" -> number, or null when there's no number */
+	const parseMoney = (s) => {
+		const v = parseFloat(String(s).replace(/[^\d.-]/g, ''));
+		return Number.isFinite(v) ? round2(v) : null;
+	};
+
+	// undo keeps the board, the marker and the history
+	let undoStack = [];
+	function snapshot() {
+		undoStack.push(JSON.stringify({ bets: state.bets, marker: state.marker, history: state.history, net: state.players.map((p) => p.net) }));
+		if (undoStack.length > 300) undoStack.shift();
+	}
+	function undo() {
+		const s = undoStack.pop();
+		if (!s) return toast('Nothing to undo');
+		const o = JSON.parse(s);
+		state.bets = o.bets;
+		state.marker = o.marker;
+		state.history = o.history;
+		o.net.forEach((v, i) => (state.players[i].net = v));
+		commit();
+		toast('Undone');
+	}
+	function commit(force) {
+		save();
+		renderAll(force);
+	}
+
+	// ================================================================ payouts
+	function payouts() {
+		const res = state.players.map(() => ({ staked: 0, win: 0, back: 0, lost: 0, lines: [] }));
+		const m = state.marker;
+		for (const b of BETS) {
+			const st = state.bets[b.id];
+			if (!st) continue;
+			for (const [p, amt] of Object.entries(st)) {
+				const r = res[p];
+				if (!r || !(amt > 0)) continue;
+				r.staked = round2(r.staked + amt);
+				let status = 'open', pay = 0;
+				if (m != null) {
+					if (b.nums.includes(m)) {
+						status = 'win';
+						pay = round2(amt * b.odds);
+						r.win = round2(r.win + pay);
+						r.back = round2(r.back + amt);
+					} else {
+						status = 'lose';
+						r.lost = round2(r.lost + amt);
+					}
+				}
+				r.lines.push({ b, amt, status, pay });
+			}
+		}
+		const rank = { win: 0, open: 1, lose: 2 };
+		res.forEach((r) => r.lines.sort((a, b) => rank[a.status] - rank[b.status] || b.pay - a.pay));
+		return res;
+	}
+
+	// ================================================================ drawing the felt
+	const $ = (s) => document.querySelector(s);
+	const svg = $('#board');
+	const pts = (a) => a.map((p) => p.join(',')).join(' ');
+
+	function noiseURL() {
+		const N = 180, c = document.createElement('canvas');
+		c.width = c.height = N;
+		const g = c.getContext('2d'), img = g.createImageData(N, N), d = img.data;
+		for (let i = 0; i < d.length; i += 4) {
+			const v = Math.random() < 0.5 ? 0 : 255;
+			d[i] = d[i + 1] = d[i + 2] = v;
+			d[i + 3] = Math.random() * 20;
+		}
+		g.putImageData(img, 0, 0);
+		return c.toDataURL('image/png');
+	}
+
+	function boardArt() {
+		const P = [];
+		// the thin outer line and the main outline (pointed on the zero end, like the felt)
+		P.push(`<polygon class="ln thin" points="${pts([[-10, -10], [BOARD_W + 10, -10], [BOARD_W + 10, GRID_H + 10], [G12 + 10, GRID_H + 10], [G12 + 10, BOARD_H + 10], [GX - 10, BOARD_H + 10], [GX - 10, GRID_H + 10], [-10, GRID_H + 10], [CHEV - 10, GRID_H / 2]])}"/>`);
+		const L = [];
+		for (let i = 0; i <= 12; i++) L.push(`M${GX + i * CW} 0V${GRID_H}`);
+		L.push(`M${GX} ${CH}H${BOARD_W}`, `M${GX} ${2 * CH}H${BOARD_W}`);
+		L.push(`M${CHEV} ${GRID_H / 2}H${GX}`);
+		L.push(`M${GX} ${GRID_H}H${G12}`, `M${GX} ${GRID_H + DH}H${G12}`);
+		L.push(`M${GX + 4 * CW} ${GRID_H}V${GRID_H + DH}`, `M${GX + 8 * CW} ${GRID_H}V${GRID_H + DH}`);
+		for (let k = 1; k < 6; k++) L.push(`M${GX + 2 * k * CW} ${GRID_H + DH}V${BOARD_H}`);
+		P.push(`<path class="ln" d="${L.join('')}"/>`);
+		P.push(`<polygon class="ln" points="${pts([[0, 0], [BOARD_W, 0], [BOARD_W, GRID_H], [G12, GRID_H], [G12, BOARD_H], [GX, BOARD_H], [GX, GRID_H], [0, GRID_H], [CHEV, GRID_H / 2]])}"/>`);
+
+		for (let c = 0; c < 12; c++)
+			for (let r = 0; r < 3; r++) {
+				const n = numAt(c, r), cx = GX + c * CW + CW / 2, cy = r * CH + CH / 2;
+				P.push(`<circle class="nc ${colorOf(n)}" cx="${cx}" cy="${cy}" r="37"/>`);
+				P.push(`<text class="num${n > 9 ? ' dd' : ''}" x="${cx}" y="${cy}" dy=".35em">${n}</text>`);
+			}
+		P.push(`<circle class="zc" cx="${ZW / 2}" cy="${GRID_H / 4}" r="37"/><text class="num" x="${ZW / 2}" y="${GRID_H / 4}" dy=".35em" style="font-size:38px;letter-spacing:-1px">00</text>`);
+		P.push(`<circle class="zc" cx="${ZW / 2}" cy="${(GRID_H * 3) / 4}" r="37"/><text class="num" x="${ZW / 2}" y="${(GRID_H * 3) / 4}" dy=".35em">0</text>`);
+
+		for (let r = 0; r < 3; r++)
+			P.push(`<text class="lab" x="${G12 + CW / 2}" y="${r * CH + CH / 2}" dy=".35em" style="font-size:32px">2<tspan font-size="19" dx="5">to</tspan><tspan dx="5">1</tspan></text>`);
+		['st', 'nd', 'rd'].forEach((suf, d) =>
+			P.push(`<text class="lab" x="${GX + d * 4 * CW + 2 * CW}" y="${GRID_H + DH / 2}" dy=".35em">${d + 1}<tspan font-size="22" dy="-14">${suf}</tspan><tspan dy="14" dx="10">12</tspan></text>`)
+		);
+		const ey = GRID_H + DH * 1.5, ex = (k) => GX + k * 2 * CW + CW;
+		const dia = (cx, cls) => `<polygon class="dia ${cls}" points="${pts([[cx - 64, ey], [cx, ey - 30], [cx + 64, ey], [cx, ey + 30]])}"/>`;
+		P.push(`<text class="lab" x="${ex(0)}" y="${ey}" dy=".35em">1<tspan font-size="20" dx="7">to</tspan><tspan dx="7">18</tspan></text>`);
+		P.push(`<text class="lab w" x="${ex(1)}" y="${ey}" dy=".35em">EVEN</text>`);
+		P.push(dia(ex(2), 'red'), dia(ex(3), 'black'));
+		P.push(`<text class="lab w" x="${ex(4)}" y="${ey}" dy=".35em">ODD</text>`);
+		P.push(`<text class="lab" x="${ex(5)}" y="${ey}" dy=".35em">19<tspan font-size="20" dx="7">to</tspan><tspan dx="7">36</tspan></text>`);
+		return P.join('');
+	}
+
+	(function drawStatic() {
+		const fr = `x="4" y="4" width="${VB_W - 8}" height="${VB_H - 8}" rx="80"`;
+		svg.setAttribute('viewBox', `0 0 ${VB_W} ${VB_H}`);
+		svg.innerHTML = `
+			<defs>
+				<radialGradient id="feltGrad" cx="50%" cy="42%" r="75%">
+					<stop offset="0" stop-color="#17864c"/><stop offset=".65" stop-color="#0f6b3a"/><stop offset="1" stop-color="#0a4e2b"/>
+				</radialGradient>
+				<pattern id="feltNoise" width="180" height="180" patternUnits="userSpaceOnUse"><image href="${noiseURL()}" width="180" height="180"/></pattern>
+				<linearGradient id="goldGrad" x1="0" y1="0" x2="0" y2="1">
+					<stop offset="0" stop-color="#fff2b0"/><stop offset=".45" stop-color="#f6d055"/><stop offset="1" stop-color="#d9a92a"/>
+				</linearGradient>
+				<radialGradient id="dollyGrad">
+					<stop offset=".55" stop-color="#fff" stop-opacity=".06"/><stop offset=".86" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity=".92"/>
+				</radialGradient>
+				<filter id="shadow" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="1.5" dy="3" stdDeviation="2.2" flood-color="#000" flood-opacity=".55"/></filter>
+				<filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+			</defs>
+			<rect ${fr} fill="url(#feltGrad)" stroke="#05301a" stroke-width="6"/>
+			<rect ${fr} fill="url(#feltNoise)"/>
+			<g transform="translate(${OX},${OY})">
+				<g id="gWin"></g><g id="gHover"></g>
+				${boardArt()}
+				<g id="gHints"></g><g id="gMarker"></g><g id="gChips"></g><g id="gGhost"></g>
+			</g>`;
+	})();
+	const gWin = $('#gWin'), gHover = $('#gHover'), gHints = $('#gHints'), gMarker = $('#gMarker'), gChips = $('#gChips'), gGhost = $('#gGhost');
+
+	function cellRect(n) {
+		const c = Math.floor((n - 1) / 3), r = 3 * c + 3 - n;
+		return { x: GX + c * CW, y: r * CH, w: CW, h: CH };
+	}
+	const rectSVG = (r, cls) => `<rect class="${cls}" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}"/>`;
+	function shapeOf(n, cls) {
+		if (n === DZ) return `<polygon class="${cls}" points="${pts([[0, 0], [ZW, 0], [ZW, GRID_H / 2], [CHEV, GRID_H / 2]])}"/>`;
+		if (n === 0) return `<polygon class="${cls}" points="${pts([[CHEV, GRID_H / 2], [ZW, GRID_H / 2], [ZW, GRID_H], [0, GRID_H]])}"/>`;
+		return rectSVG(cellRect(n), cls);
+	}
+	function dollySVG(cx, cy, ghost) {
+		return `<g transform="translate(${cx},${cy})"><g class="${ghost ? 'dolly-ghost' : 'dolly'}">
+			<circle r="46" fill="url(#dollyGrad)" stroke="#fff" stroke-width="4" filter="url(#shadow)"/>
+			<circle r="40" fill="none" stroke="#ffd54a" stroke-width="2.5" stroke-dasharray="5 5"/>
+		</g></g>`;
+	}
+	const STRIPE_C = 2 * Math.PI * (R - 4.5), STRIPE_P = STRIPE_C / 8;
+	function chipSVG(x, y, color, label, cls) {
+		const light = lum(color) > 0.6;
+		const stripe = light ? 'rgba(0,0,0,.5)' : 'rgba(255,255,255,.92)';
+		const ink = light ? '#151515' : '#fff';
+		const fs = label.length <= 2 ? 18 : label.length === 3 ? 15 : 12;
+		return `<g class="chip ${cls}" transform="translate(${x},${y})">
+			<circle r="${R}" fill="${color}" stroke="rgba(0,0,0,.6)" stroke-width="1.5" filter="url(#shadow)"/>
+			<circle r="${R - 4.5}" fill="none" stroke="${stripe}" stroke-width="6" stroke-dasharray="${(STRIPE_P * 0.45).toFixed(2)} ${(STRIPE_P * 0.55).toFixed(2)}"/>
+			<circle r="${R - 9}" fill="${color}" stroke="${stripe}" stroke-width="1.2"/>
+			<text dy=".35em" style="font-size:${fs}px" fill="${ink}">${esc(label)}</text>
+		</g>`;
+	}
+	/** players with chips on a bet, in stacking order */
+	function stackOf(id) {
+		const st = state.bets[id];
+		if (!st) return [];
+		return Object.keys(st).map(Number).filter((p) => st[p] > 0).sort((a, b) => a - b);
+	}
+
+	// ---------------------------------------------------------------- winning number, hints, marker
+	function oddsTag(x, y, text, scale = 1) {
+		const w = text.length * 8.6 + 12, h = 24;
+		return `<g transform="translate(${x},${y}) scale(${scale})"><g class="odds"><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="12"/><text dy=".35em">${text}</text></g></g>`;
+	}
+	/** Payouts only: the winning number on a gold card, with its 35:1 (short, so a 0/2 split tag beside it doesn't cover it) */
+	function winCard(m) {
+		const sb = BET['n' + lbl(m)], zero = m === 0 || m === DZ;
+		const w = zero ? 84 : 86, h = zero ? 128 : 94;
+		const ink = { red: '#b3141c', black: '#111', green: '#0a5d2e' }[colorOf(m)];
+		return `<g transform="translate(${sb.cx},${sb.cy})"><g class="dolly">
+			<rect class="qcell" x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="14"/>
+			<text class="qnum" y="-7" dy=".35em" fill="${ink}"${m > 9 ? ' style="letter-spacing:-2px"' : ''}>${lbl(m)}</text>
+			<text class="qpay" y="${h / 2 - 17}" dy=".35em">35:1</text>
+		</g></g>`;
+	}
+
+	let winKey = '';
+	function renderWin(force) {
+		const m = state.marker, quick = state.view === 'payouts', key = `${m}|${state.settings.hints}|${quick}`;
+		if (key === winKey && !force) return;
+		winKey = key;
+		let w = '', h = '', mk = '';
+		if (m != null) {
+			for (const b of BETS) if (b.outside && b.nums.includes(m)) w += rectSVG(b.hot, 'winfill');
+			w += shapeOf(m, 'wincell');
+			if (quick) {
+				// tags go on top of the card: a split tag sits on the card's edge
+				let tags = '';
+				for (const b of BETS) {
+					if (!b.nums.includes(m) || b.type === 'straight' || b.type === 'column') continue; // a column already says "2 to 1"
+					// dozens and even-money bets: in the cell's bottom-right corner, clear of the label and the street tags
+					if (b.outside) tags += oddsTag(b.hot.x + b.hot.w - 38, b.hot.y + b.hot.h - 21, b.odds + ':1', 1.3);
+					else tags += oddsTag(b.cx, b.cy, b.odds + ':1');
+				}
+				mk = shapeOf(m, 'winframe pulse') + winCard(m) + tags;
+			} else {
+				if (state.settings.hints)
+					for (const b of BETS)
+						if (!b.outside && b.type !== 'straight' && b.nums.includes(m)) h += `<circle class="hint" cx="${b.cx}" cy="${b.cy}" r="11"/>`;
+				const sb = BET['n' + lbl(m)];
+				mk = shapeOf(m, 'winframe pulse') + dollySVG(sb.cx, sb.cy, false);
+			}
+		}
+		gWin.innerHTML = w;
+		gHints.innerHTML = h;
+		gMarker.innerHTML = mk;
+	}
+
+	// ---------------------------------------------------------------- chips
+	let chipHits = [];
+	function renderChips() {
+		chipHits = [];
+		const m = state.marker;
+		let halos = '', chips = '';
+		for (const b of DRAW) {
+			const ps = stackOf(b.id);
+			if (!ps.length) continue;
+			const win = m != null && b.nums.includes(m), lose = m != null && !win, k = ps.length - 1;
+			if (win) halos += `<circle class="halo pulse" cx="${b.cx + k * 3}" cy="${b.cy - k * 3}" r="${R + 6 + k * 3}"/>`;
+			ps.forEach((p, i) => {
+				const x = b.cx + i * 6, y = b.cy - i * 6;
+				chips += chipSVG(x, y, state.players[p].color, chipLabel(state.bets[b.id][p]), lose && state.settings.dim ? 'lose' : '');
+				chipHits.push({ x, y, id: b.id });
+			});
+			if (lose) chips += `<g class="xmark" transform="translate(${b.cx + k * 6 + 17},${b.cy - k * 6 - 17})"><circle r="9"/><path d="M-3.8-3.8L3.8 3.8M3.8-3.8L-3.8 3.8"/></g>`;
+		}
+		gChips.innerHTML = `<g>${halos}</g>${chips}`;
+	}
+
+	// ---------------------------------------------------------------- hover (ghost chip, lit numbers)
+	let hover = null, lastPt = null;
+	function toBoard(e) {
+		const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+		return { x: p.x - OX, y: p.y - OY };
+	}
+	function numberAt({ x, y }) {
+		if (y < 0 || y >= GRID_H) return null;
+		if (x >= GX && x < G12) return numAt(Math.floor((x - GX) / CW), Math.floor(y / CH));
+		if (x >= CHEV && x < GX) return y < GRID_H / 2 ? DZ : 0;
+		return null;
+	}
+	function hitBet(pt) {
+		for (let i = chipHits.length - 1; i >= 0; i--) {
+			const h = chipHits[i];
+			if ((pt.x - h.x) ** 2 + (pt.y - h.y) ** 2 <= R * R) return h.id;
+		}
+		for (const b of HIT) {
+			const r = b.hot;
+			if (pt.x >= r.x && pt.x < r.x + r.w && pt.y >= r.y && pt.y < r.y + r.h) return b.id;
+		}
+		return null;
+	}
+	function removalTarget(id) {
+		const st = state.bets[id];
+		if (!st) return null;
+		if (st[state.active] > 0) return state.active;
+		const ps = stackOf(id);
+		return ps.length ? ps[ps.length - 1] : null;
+	}
+	/** clicks place the marker: Marker mode, or the Payouts only view */
+	const markerClicks = () => state.mode === 'marker' || state.view === 'payouts';
+	function computeHover(pt) {
+		if (!pt) return null;
+		if (markerClicks()) {
+			const n = numberAt(pt);
+			return n == null ? null : { kind: 'num', n };
+		}
+		const id = hitBet(pt);
+		return id ? { kind: 'bet', id } : null;
+	}
+	function updateHover(force) {
+		const h = computeHover(lastPt);
+		const same = h && hover ? h.kind === hover.kind && h.n === hover.n && h.id === hover.id : !h && !hover;
+		hover = h;
+		if (!same || force) {
+			renderHover();
+			renderHint();
+		}
+		svg.style.cursor = h ? (markerClicks() ? 'crosshair' : 'pointer') : 'default';
+	}
+	function renderHover() {
+		let hl = '', g = '';
+		const h = hover;
+		if (h && h.kind === 'num') {
+			hl = shapeOf(h.n, 'hlm');
+			if (h.n !== state.marker) {
+				const sb = BET['n' + lbl(h.n)];
+				g = dollySVG(sb.cx, sb.cy, true);
+			}
+		} else if (h && h.kind === 'bet') {
+			const b = BET[h.id];
+			for (const n of b.nums) hl += shapeOf(n, 'hl');
+			if (b.outside) hl += rectSVG(b.hot, 'hl');
+			const ps = stackOf(b.id);
+			if (state.mode === 'chips') {
+				const all = ps.includes(state.active) ? ps : [...ps, state.active].sort((a, b) => a - b);
+				const i = all.indexOf(state.active), m = state.marker;
+				const ring = m == null ? '' : b.nums.includes(m) ? 'ok' : 'bad';
+				g = chipSVG(b.cx + i * 6, b.cy - i * 6, state.players[state.active].color, '+' + chipLabel(state.denom), 'ghost ' + ring);
+			} else if (state.mode === 'erase' && ps.length) {
+				const i = ps.indexOf(removalTarget(b.id));
+				g = `<circle class="erase-ring" cx="${b.cx + i * 6}" cy="${b.cy - i * 6}" r="${R + 5}"/>`;
+			}
+		}
+		gHover.innerHTML = hl;
+		gGhost.innerHTML = g;
+	}
+
+	// ================================================================ the rest of the screen
+	const ball = $('#ball'), rBig = $('#rBig'), rSmall = $('#rSmall');
+	const hintEl = $('#hint'), playersEl = $('#players'), toastEl = $('#toast');
+	let typeBuf = '', typeTimer = null;
+
+	/** [big line, small line] for the winning number */
+	function describe(n) {
+		if (n === 0 || n === DZ) return ['GREEN', 'Every outside bet loses'];
+		return [
+			[RED.has(n) ? 'RED' : 'BLACK', n % 2 ? 'ODD' : 'EVEN', n <= 18 ? '1–18' : '19–36'].join(' · '),
+			['1st', '2nd', '3rd'][Math.floor((n - 1) / 12)] + ' 12 · Column ' + ['1–34', '2–35', '3–36'][(n - 1) % 3]
+		];
+	}
+
+	function renderHeader(P) {
+		const m = state.marker;
+		const tw = sum(P, (r) => r.win), tb = sum(P, (r) => r.back), ts = sum(P, (r) => r.staked);
+		const winners = P.filter((r) => r.win > 0).length;
+		if (typeBuf) {
+			ball.className = 'ball typing';
+			ball.textContent = typeBuf;
+			rBig.textContent = 'Winning number…';
+			rSmall.innerHTML = 'Press <kbd>Enter</kbd> to place the marker';
+		} else if (m == null) {
+			ball.className = 'ball empty';
+			ball.textContent = '?';
+			const wheel = state.settings.wheel;
+			if (state.view === 'payouts') {
+				rBig.textContent = 'Spin the wheel';
+				rSmall.innerHTML = wheel
+					? 'Press <kbd>S</kbd> to spin — or tap the winning number / type it'
+					: 'Then tap the winning number — or type it and press <kbd>Enter</kbd>';
+			} else if (ts) {
+				rBig.textContent = 'Bets are down — spin!';
+				rSmall.innerHTML = wheel
+					? 'Press <kbd>S</kbd> to spin the wheel — or type the winning number'
+					: 'Then type the winning number + <kbd>Enter</kbd> — or press <kbd>M</kbd> and tap it';
+			} else {
+				rBig.textContent = 'Place your bets';
+				rSmall.innerHTML = `Pick a player (<kbd>Q</kbd>–<kbd>P</kbd>) and tap their chips on, then ${wheel ? 'spin' : 'place the marker'}`;
+			}
+		} else {
+			const [big, small] = describe(m);
+			ball.className = 'ball ' + colorOf(m);
+			ball.textContent = lbl(m);
+			rBig.textContent = big;
+			rSmall.innerHTML =
+				state.view === 'payouts'
+					? small
+					: `${small} · ` + (ts ? `<b>${winners}</b> winning player${winners === 1 ? '' : 's'}` : 'no chips on the board');
+		}
+		document.body.classList.toggle('marker-set', m != null);
+
+		const totLabel = $('#totLabel'), totVal = $('#totVal'), totSub = $('#totSub');
+		if (m == null) {
+			totLabel.textContent = 'On the table';
+			totVal.textContent = ts ? money(ts) : '—';
+			totVal.className = 'dim';
+			totSub.textContent = '';
+		} else {
+			totLabel.textContent = 'Total to pay';
+			totVal.textContent = money(tw);
+			totVal.className = '';
+			totSub.textContent = tb ? `+ ${money(tb)} winning bets back` : ts ? 'no winners' : '';
+		}
+
+		const H = state.history;
+		$('#histLabel').textContent = H.length ? `Last numbers · ${H.length} spin${H.length === 1 ? '' : 's'}` : 'Last numbers';
+		$('#history').innerHTML = H.length
+			? H.slice(0, 30)
+					.map((h, i) => `<span class="hb ${colorOf(h.n)}${i === 0 ? ' first' : ''}" title="Spin ${H.length - i}: ${lbl(h.n)} — paid ${money(h.win || 0)}">${lbl(h.n)}</span>`)
+					.join('')
+			: '<span class="hempty">No spins yet tonight</span>';
+	}
+
+	function renderToolbar() {
+		document.querySelectorAll('#views button').forEach((b) => b.classList.toggle('on', b.dataset.view === state.view));
+		document.querySelectorAll('#modes button').forEach((b) => b.classList.toggle('on', b.dataset.mode === state.mode));
+		// bets are down and the marker isn't: Spin (or Marker, without the wheel) is the next step
+		const wheel = state.settings.wheel, betsDown = state.marker == null && Object.keys(state.bets).length > 0;
+		document.body.classList.toggle('nowheel', !wheel);
+		$('#bSpin').classList.toggle('cue', wheel && (betsDown || (state.view === 'payouts' && state.marker == null)));
+		$('#modes [data-mode="marker"]').classList.toggle('cue', !wheel && betsDown && state.mode !== 'marker');
+		const c = state.view === 'payouts' ? '#d4af37' : state.players[state.active].color;
+		$('#activeP').innerHTML = `<span class="chipdot" style="${chipVars(c)}"></span><span><small>Chips for</small><b>${esc(nameOf(state.active))}</b></span>`;
+		$('#denoms').innerHTML = state.settings.denoms
+			.map((v) => `<button class="denom${v === state.denom ? ' on' : ''}" data-v="${v}" style="${chipVars(c)}" title="Chip value ${money(v)}">${chipLabel(v)}</button>`)
+			.join('');
+	}
+
+	function renderHint() {
+		const h = hover, m = state.marker;
+		let s;
+		if (h && h.kind === 'num') s = `Place the marker on <b>${lbl(h.n)}</b>${h.n === m ? ' — click again to take it off' : ''}`;
+		else if (h && h.kind === 'bet') {
+			const b = BET[h.id], st = state.bets[b.id];
+			s = `<b>${esc(b.name)}</b> · pays ${b.odds} to 1`;
+			if (m != null) s += b.nums.includes(m) ? ' · <span class="ok">✔ wins</span>' : ' · <span class="bad">✘ loses</span>';
+			if (st)
+				s += ' ·' + stackOf(b.id).map((p) => `<span class="chipdot sm" style="${chipVars(state.players[p].color)}"></span>${esc(nameOf(p))} ${money(st[p])}`).join(',');
+		} else if (state.view === 'payouts')
+			s = m == null
+				? 'Tap the winning number — or type it and press <b>Enter</b> · every winning spot then shows what it pays'
+				: `The chart below works out the payout for <b>${money(state.denom)}</b> chips · the winning bet stays on the table`;
+		else if (state.mode === 'marker') s = 'Tap the winning number on the board — or type it (17, 0, 00…) and press <b>Enter</b>';
+		else if (state.mode === 'chips')
+			s =
+				m == null
+					? `Click a spot to add <b>${money(state.denom)}</b> for <b>${esc(nameOf(state.active))}</b> · right-click or Shift+click takes one off · ${state.settings.wheel ? 'then <b>S</b> spins the wheel' : 'after the spin, type the number or press <b>M</b>'}`
+					: `Click a spot to add <b>${money(state.denom)}</b> for <b>${esc(nameOf(state.active))}</b> · right-click or Shift+click takes one off · <b>M</b> moves the marker`;
+		else s = `Click a chip to take it off (${esc(nameOf(state.active))}'s first, else the top one)`;
+		hintEl.innerHTML = s;
+	}
+
+	function renderPlayers(P) {
+		const list = state.players.map((p, i) => ({ p, i })).filter(({ p, i }) => p.playing || P[i].staked > 0);
+		const cols = innerWidth < 1100 && list.length > 5 ? Math.ceil(list.length / 2) : Math.max(list.length, 1);
+		playersEl.style.setProperty('--cols', String(cols));
+		playersEl.classList.toggle('two', cols < list.length);
+		const m = state.marker;
+		playersEl.innerHTML = list
+			.map(({ p, i }) => {
+				const r = P[i];
+				const bal = balanceOf(p);
+				const after = m != null && (r.win || r.lost) ? round2(bal + r.win - r.lost) : null;
+				const over = m == null && p.start > 0 && r.staked > bal;
+				let main;
+				if (m == null)
+					main = r.staked
+						? `<div class="amt pend${over ? ' over' : ''}">${money(r.staked)}<small>${over ? 'more than their balance' : 'on the table'}</small></div>`
+						: '<div class="amt none">No chips</div>';
+				else if (r.win > 0) main = `<div class="amt">${money(r.win)}<small>win</small></div><div class="sub">+ ${money(r.back)} bet back = <b>${money(r.win + r.back)}</b></div>`;
+				else main = `<div class="amt none">${r.staked ? 'No win' : '—'}</div>`;
+				const lines = r.lines
+					.map((l) => `<li class="${l.status}"><span>${esc(l.b.name)}</span><b>${money(l.amt)}${l.status === 'win' ? ' → +' + money(l.pay) : ''}</b></li>`)
+					.join('');
+				return `<div class="card${i === state.active ? ' active' : ''}${m != null && r.win > 0 ? ' winner' : ''}" data-p="${i}" style="${chipVars(p.color)}">
+					<div class="ch"><span class="chipdot sm"></span><span class="nm" title="Double-click to rename">${esc(nameOf(i))}</span><kbd>${KEYS[i]}</kbd></div>
+					${main}
+					<ul>${lines}</ul>
+					<div class="bal${bal < 0 ? ' neg' : ''}">Balance <b>${money(bal)}</b>${after != null ? `<span class="${after >= bal ? 'up' : 'down'}">→ ${money(after)}</span>` : ''}</div>
+				</div>`;
+			})
+			.join('');
+	}
+
+	// ---------------------------------------------------------------- Payouts only: the chart
+	const TYPE_LABEL = { straight: ['Straight', 'Straight'], split: ['Split', 'Splits'], street: ['Street', 'Streets'], trio: ['Trio', 'Trios'], corner: ['Corner', 'Corners'], line: ['Six line', 'Six lines'], five: ['Top line', 'Top line'] };
+	const ALL_ODDS = [
+		[35, 'Straight up'],
+		[17, 'Split'],
+		[11, 'Street · Trio'],
+		[8, 'Corner'],
+		[6, 'Top line 0-00-1-2-3'],
+		[5, 'Six line'],
+		[2, 'Column · Dozen'],
+		[1, 'Red / Black · Odd / Even · 1–18 / 19–36']
+	];
+	const CHIP_COUNTS = [1, 2, 3, 4, 5, 10];
+	/** the winning spots for one odds, e.g. "<b>Splits</b> 14/17 · 16/17 · 17/18 · 17/20" */
+	function spotsLabel(bets) {
+		// 00 is stored as 37; sort it next to 0 so "0/00" spots come first
+		const key = (b) => b.nums.map((n) => (n === DZ ? 0.5 : n)).sort((x, y) => x - y);
+		const order = (a, b) => {
+			const ka = key(a), kb = key(b);
+			for (let i = 0; i < Math.min(ka.length, kb.length); i++) if (ka[i] !== kb[i]) return ka[i] - kb[i];
+			return ka.length - kb.length;
+		};
+		const byType = new Map();
+		for (const b of bets.slice().sort(order)) byType.set(b.type, [...(byType.get(b.type) || []), b]);
+		return [...byType]
+			.map(([type, list]) => {
+				if (!TYPE_LABEL[type]) return list.map((b) => esc(b.name)).join(' · '); // column, dozen, even money name themselves
+				const spots = list.map((b) => (type === 'five' ? '0/00/1/2/3' : b.name.replace(/^\S+( line)? /, ''))).join(' · ');
+				return `<b>${TYPE_LABEL[type][list.length > 1 ? 1 : 0]}</b>${spots}`;
+			})
+			.join(' · ');
+	}
+	function renderQuick() {
+		if (state.view !== 'payouts') return;
+		const m = state.marker, d = state.denom;
+		let rows;
+		if (m == null) rows = ALL_ODDS.map(([odds, label]) => ({ odds, label: esc(label) }));
+		else {
+			const groups = new Map();
+			for (const b of BETS) if (b.nums.includes(m)) groups.set(b.odds, [...(groups.get(b.odds) || []), b]);
+			rows = [...groups].sort((a, b) => b[0] - a[0]).map(([odds, bets]) => ({ odds, label: spotsLabel(bets) }));
+		}
+		const head = `<tr><th>${m == null ? 'Every bet' : 'Winning spots'}</th><th>Pays</th>${CHIP_COUNTS.map((k) => `<th>${k} chip${k > 1 ? 's' : ''}<small>${money(k * d)} bet</small></th>`).join('')}</tr>`;
+		let body = rows
+			.map((r) => `<tr><td class="spots">${r.label}</td><td class="pays">${r.odds} to 1</td>${CHIP_COUNTS.map((k, i) => `<td${i === 0 ? ' class="amt1"' : ''}>${money(k * d * r.odds)}</td>`).join('')}</tr>`)
+			.join('');
+		if (m === 0 || m === DZ) body += `<tr class="none"><td colspan="${CHIP_COUNTS.length + 2}">Every outside bet loses: columns, dozens, red / black, odd / even, 1–18 / 19–36</td></tr>`;
+		$('#qtable').innerHTML = `<thead>${head}</thead><tbody>${body}</tbody>`;
+	}
+
+	function renderAll(force) {
+		const P = payouts();
+		document.body.classList.toggle('quick', state.view === 'payouts');
+		renderWin(force);
+		renderChips();
+		updateHover(true);
+		renderHeader(P);
+		renderToolbar();
+		renderPlayers(P);
+		renderQuick();
+	}
+
+	let toastT;
+	function toast(msg, kind) {
+		toastEl.innerHTML = msg;
+		toastEl.className = 'show' + (kind ? ' ' + kind : '');
+		clearTimeout(toastT);
+		toastT = setTimeout(() => (toastEl.className = ''), 2300);
+	}
+
+	// ================================================================ actions
+	function setMode(mode) {
+		state.mode = mode;
+		save();
+		renderToolbar();
+		updateHover(true);
+	}
+	function setView(view) {
+		state.view = view;
+		commit(true);
+	}
+	function setMarker(n) {
+		snapshot();
+		state.marker = n; // the mode stays: in Marker mode another tap just moves the marker
+		commit();
+	}
+	function clearMarker() {
+		snapshot();
+		state.marker = null;
+		commit();
+	}
+	function selectPlayer(i) {
+		if (!state.players[i] || !state.players[i].playing) return;
+		state.active = i;
+		if (state.mode === 'marker') state.mode = 'chips';
+		commit();
+	}
+	function setDenom(v) {
+		state.denom = v;
+		save();
+		renderToolbar();
+		renderQuick();
+		updateHover(true);
+	}
+	function stepDenom(dir) {
+		const d = state.settings.denoms;
+		let i = d.indexOf(state.denom);
+		i = i < 0 ? 0 : Math.min(d.length - 1, Math.max(0, i + dir));
+		setDenom(d[i]);
+	}
+	function addChip(id) {
+		const p = state.active;
+		snapshot();
+		const st = state.bets[id] || (state.bets[id] = {});
+		st[p] = round2((st[p] || 0) + state.denom);
+		commit();
+		const m = state.marker;
+		if (m != null && !BET[id].nums.includes(m)) toast(`${esc(BET[id].name)} doesn't win on ${lbl(m)} — that chip loses`, 'bad');
+	}
+	function removeChip(id, all) {
+		const p = removalTarget(id);
+		if (p == null) return;
+		snapshot();
+		const st = state.bets[id];
+		st[p] = all ? 0 : round2(st[p] - state.denom);
+		if (!(st[p] > 0)) delete st[p];
+		if (!Object.keys(st).length) delete state.bets[id];
+		commit();
+	}
+	function clearChips() {
+		if (!Object.keys(state.bets).length) return toast('The board is already clear');
+		snapshot();
+		state.bets = {};
+		commit();
+		toast('Chips cleared');
+	}
+	function nextSpin() {
+		if (state.marker == null) {
+			// the bets are down but the marker isn't: never wipe them (Clear chips does that)
+			const hasBets = Object.keys(state.bets).length > 0;
+			if (hasBets && state.view === 'players') setMode('marker');
+			return toast(
+				hasBets
+					? 'Place the marker first: tap the winning number, or type it'
+					: state.view === 'payouts'
+						? 'Place the marker on the winning number first'
+						: 'Place the bets first, then the marker'
+			);
+		}
+		snapshot();
+		const P = payouts();
+		const win = sum(P, (r) => r.win), back = sum(P, (r) => r.back);
+		state.history.unshift({ n: state.marker, win, back });
+		if (state.history.length > 500) state.history.length = 500;
+		P.forEach((r, i) => (state.players[i].net = round2(state.players[i].net + r.win - r.lost)));
+		toast(`Spin recorded: <b>${lbl(state.marker)}</b> · paid ${money(win)} · place your bets`);
+		state.bets = {};
+		state.marker = null;
+		state.mode = 'chips';
+		commit();
+	}
+
+	// typing the winning number
+	function typeDigit(d) {
+		typeBuf += d;
+		clearTimeout(typeTimer);
+		const v = typeBuf;
+		if (v.length >= 2 || (v !== '0' && +v >= 4)) return commitTyping(); // nothing longer can follow
+		typeTimer = setTimeout(commitTyping, 1500); // 0 / 00, 1 / 1x, 2 / 2x, 3 / 3x
+		renderAll();
+	}
+	function commitTyping() {
+		clearTimeout(typeTimer);
+		const v = typeBuf;
+		typeBuf = '';
+		if (!v) return;
+		const n = v === '00' ? DZ : /^\d{1,2}$/.test(v) && +v <= 36 ? +v : null;
+		if (n == null) {
+			toast(`${esc(v)} isn't on the wheel`, 'bad');
+			renderAll();
+		} else setMarker(n);
+	}
+	function cancelTyping() {
+		clearTimeout(typeTimer);
+		typeBuf = '';
+		renderAll();
+	}
+
+	// ================================================================ wheel simulator (optional - Settings > Board)
+	// the double-zero wheel, clockwise from 0
+	const WHEEL = [0, 28, 9, 26, 30, 11, 7, 20, 32, 17, 5, 22, 34, 15, 3, 24, 36, 13, 1, DZ, 27, 10, 25, 29, 12, 8, 19, 31, 18, 6, 21, 33, 16, 4, 23, 35, 14, 2];
+	const STEP = 360 / WHEEL.length;
+	const R_TRACK = 217, R_POCKET = 137; // where the ball runs, where it comes to rest
+	const wheelOverlay = $('#wheelOverlay'), wheelSvg = $('#wheelSvg'), wheelResult = $('#wheelResult'), wheelHint = $('#wheelHint');
+	let wheelRot = null, wheelBall = null, wheelAngle = 0, spin = null;
+	const f2 = (v) => v.toFixed(2);
+	/** angle 0 = top, clockwise */
+	const polar = (r, a) => [r * Math.sin((a * Math.PI) / 180), -r * Math.cos((a * Math.PI) / 180)];
+	function annulus(r0, r1, a0, a1) {
+		const [x0, y0] = polar(r1, a0), [x1, y1] = polar(r1, a1), [x2, y2] = polar(r0, a1), [x3, y3] = polar(r0, a0);
+		return `M${f2(x0)} ${f2(y0)}A${r1} ${r1} 0 0 1 ${f2(x1)} ${f2(y1)}L${f2(x2)} ${f2(y2)}A${r0} ${r0} 0 0 0 ${f2(x3)} ${f2(y3)}Z`;
+	}
+	function buildWheel() {
+		const FILL = { red: ['#c8102e', '#8e0b20'], black: ['#171717', '#0b0b0b'], green: ['#0c8a45', '#06582b'] };
+		let s = `<defs>
+			<radialGradient id="wWood"><stop offset=".86" stop-color="#4a2410"/><stop offset=".94" stop-color="#8b4a1e"/><stop offset="1" stop-color="#2e1406"/></radialGradient>
+			<radialGradient id="wTrack"><stop offset=".82" stop-color="#1a0f08"/><stop offset=".93" stop-color="#3b2616"/><stop offset="1" stop-color="#20140b"/></radialGradient>
+			<radialGradient id="wCone" cx="45%" cy="40%" r="60%"><stop offset="0" stop-color="#8a5a2b"/><stop offset=".7" stop-color="#4a2a12"/><stop offset="1" stop-color="#2a170a"/></radialGradient>
+			<linearGradient id="wGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b0"/><stop offset=".5" stop-color="#d9a92a"/><stop offset="1" stop-color="#8a6414"/></linearGradient>
+			<radialGradient id="wGloss" cx="35%" cy="25%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient>
+			<radialGradient id="wBallGrad" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#ececec"/><stop offset="1" stop-color="#8f8f8f"/></radialGradient>
+		</defs>`;
+		s += '<circle r="249" fill="url(#wWood)"/><circle r="236" fill="url(#wTrack)" stroke="#d4af37" stroke-width="2"/>';
+		for (let k = 0; k < 8; k++) {
+			const a = k * 45 + 22.5, [x, y] = polar(205, a);
+			s += `<path transform="translate(${f2(x)},${f2(y)}) rotate(${a})" d="M0 -8L4 0L0 8L-4 0Z" fill="url(#wGold)" stroke="#6b4c10" stroke-width="1"/>`;
+		}
+		s += '<g id="wRot">';
+		WHEEL.forEach((n, i) => {
+			const [c, dark] = FILL[colorOf(n)], a0 = (i - 0.5) * STEP, a1 = (i + 0.5) * STEP;
+			s += `<path d="${annulus(158, 200, a0, a1)}" fill="${c}"/><path d="${annulus(116, 158, a0, a1)}" fill="${dark}"/>`;
+			s += `<text class="wnum" transform="rotate(${f2(i * STEP)})" y="-179" dy=".35em">${lbl(n)}</text>`;
+		});
+		let frets = '';
+		for (let i = 0; i < WHEEL.length; i++) {
+			const a = (i + 0.5) * STEP, [x0, y0] = polar(116, a), [x1, y1] = polar(200, a);
+			frets += `M${f2(x0)} ${f2(y0)}L${f2(x1)} ${f2(y1)}`;
+		}
+		s += `<path d="${frets}" stroke="#d4af37" stroke-width="1.6"/>`;
+		s += '<circle r="200" fill="none" stroke="#d4af37" stroke-width="2.5"/><circle r="158" fill="none" stroke="#d4af37" stroke-width="2"/>';
+		s += '<circle r="116" fill="url(#wCone)" stroke="#d4af37" stroke-width="3"/><circle r="80" fill="none" stroke="rgba(255,240,190,.3)" stroke-width="2"/>';
+		for (let k = 0; k < 4; k++)
+			s += `<g transform="rotate(${k * 90})"><rect x="-5" y="-92" width="10" height="72" rx="5" fill="url(#wGold)" stroke="#5a3d0a" stroke-width="1.5"/><circle cy="-94" r="10" fill="url(#wGold)" stroke="#5a3d0a" stroke-width="1.5"/></g>`;
+		s += '<circle r="24" fill="url(#wGold)" stroke="#5a3d0a" stroke-width="2"/><circle r="9" fill="#fff3c0"/>';
+		s += '</g>';
+		s += '<circle r="236" fill="url(#wGloss)"/>';
+		s += '<circle id="wBall" r="8" fill="url(#wBallGrad)" stroke="rgba(0,0,0,.45)" stroke-width="1"/>';
+		wheelSvg.innerHTML = s;
+		wheelRot = $('#wRot');
+		wheelBall = $('#wBall');
+	}
+	function drawWheel(w, ballAngle, r) {
+		wheelRot.setAttribute('transform', `rotate(${f2(w)})`);
+		const [x, y] = polar(r, ballAngle);
+		wheelBall.setAttribute('cx', f2(x));
+		wheelBall.setAttribute('cy', f2(y));
+	}
+	const easeOutCubic = (u) => 1 - (1 - u) ** 3;
+	const easeOutQuart = (u) => 1 - (1 - u) ** 4;
+	function easeOutBounce(u) {
+		const n = 7.5625, d = 2.75;
+		if (u < 1 / d) return n * u * u;
+		if (u < 2 / d) return n * (u -= 1.5 / d) * u + 0.75;
+		if (u < 2.5 / d) return n * (u -= 2.25 / d) * u + 0.9375;
+		return n * (u -= 2.625 / d) * u + 0.984375;
+	}
+	/** a fair pocket 0..37 (crypto random, no modulo bias) */
+	function randomPocket() {
+		const a = new Uint32Array(1), lim = Math.floor(2 ** 32 / WHEEL.length) * WHEEL.length;
+		do crypto.getRandomValues(a);
+		while (a[0] >= lim);
+		return a[0] % WHEEL.length;
+	}
+	// The result is drawn first; the animation is then worked out to end on it. The ball is moved RELATIVE to
+	// the wheel, slowing to a stop in the pocket, so it is carried round smoothly once it has dropped in.
+	function spinWheel() {
+		if (!state.settings.wheel || spin) return;
+		if (state.marker != null) return toast('The marker is already down — press <b>N</b> for the next spin first');
+		if (!wheelRot) buildWheel();
+		const idx = randomPocket(), target = idx * STEP, relStart = Math.random() * 360;
+		const Tw = state.settings.spinSeconds * 1000; // Settings > Board: how long a spin lasts
+		spin = {
+			n: WHEEL[idx],
+			target,
+			t0: performance.now(),
+			w0: wheelAngle,
+			W: (0.8 + Math.random() * 0.4) * (180 + Tw * 0.1), // the wheel turns a couple of times, clockwise
+			Tw,
+			Tb: Tw * 0.75, // the ball has stopped in its pocket by here
+			relStart,
+			R: 360 * Math.max(3, Math.round(Tw / 1100)) + ((((relStart - target) % 360) + 360) % 360), // the ball laps the wheel the other way
+			landed: false,
+			done: false,
+			raf: 0,
+			closeT: 0
+		};
+		wheelResult.innerHTML = '';
+		wheelHint.textContent = 'Click or press Esc to skip';
+		wheelOverlay.hidden = false;
+		drawWheel(spin.w0, spin.w0 + relStart, R_TRACK);
+		spin.raf = requestAnimationFrame(spinFrame);
+	}
+	function spinFrame(now) {
+		const s = spin;
+		if (!s || s.done) return;
+		const t = now - s.t0;
+		const w = s.w0 + s.W * easeOutCubic(Math.min(t / s.Tw, 1));
+		const u = Math.min(t / s.Tb, 1);
+		const rel = s.relStart - s.R * easeOutQuart(u);
+		const drop = Math.min(Math.max((u - 0.5) / 0.5, 0), 1); // off the track and bouncing into the pockets
+		drawWheel(w, w + rel, R_TRACK - (R_TRACK - R_POCKET) * easeOutBounce(drop));
+		if (u >= 1 && !s.landed) landBall();
+		if (t < s.Tw) s.raf = requestAnimationFrame(spinFrame);
+		else {
+			wheelAngle = w % 360;
+			s.done = true;
+			s.closeT = setTimeout(closeWheel, 2200);
+		}
+	}
+	function landBall() {
+		const n = spin.n, [big, small] = describe(n);
+		spin.landed = true;
+		wheelResult.innerHTML = `<span class="ball ${colorOf(n)}">${lbl(n)}</span><span><b>${big}</b><small>${small}</small></span>`;
+		wheelHint.textContent = 'Marker placed · click to close';
+		setMarker(n);
+	}
+	function skipOrCloseWheel() {
+		const s = spin;
+		if (!s) return;
+		if (s.done) return closeWheel();
+		cancelAnimationFrame(s.raf);
+		const w = s.w0 + s.W;
+		drawWheel(w, w + s.target, R_POCKET);
+		wheelAngle = w % 360;
+		if (!s.landed) landBall();
+		s.done = true;
+		s.closeT = setTimeout(closeWheel, 1600);
+	}
+	function closeWheel() {
+		if (!spin) return;
+		cancelAnimationFrame(spin.raf);
+		clearTimeout(spin.closeT);
+		spin = null;
+		wheelOverlay.hidden = true;
+	}
+	wheelOverlay.addEventListener('click', skipOrCloseWheel);
+
+	function toggleFS() {
+		if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => toast('Full screen was blocked by the browser', 'bad'));
+		else document.exitFullscreen?.();
+	}
+
+	// ================================================================ events
+	svg.addEventListener('pointermove', (e) => {
+		lastPt = toBoard(e);
+		updateHover(false);
+	});
+	svg.addEventListener('pointerleave', () => {
+		lastPt = null;
+		updateHover(false);
+	});
+	svg.addEventListener('click', (e) => {
+		const pt = toBoard(e);
+		lastPt = pt;
+		if (markerClicks()) {
+			const n = numberAt(pt);
+			if (n == null) return;
+			if (state.marker === n) clearMarker();
+			else setMarker(n);
+			return;
+		}
+		const id = hitBet(pt);
+		if (!id) return;
+		if (state.mode === 'erase') removeChip(id, true);
+		else if (e.shiftKey) removeChip(id, false);
+		else addChip(id);
+	});
+	svg.addEventListener('contextmenu', (e) => {
+		e.preventDefault();
+		if (markerClicks()) return;
+		const id = hitBet(toBoard(e));
+		if (id) removeChip(id, false);
+	});
+	let wheelT = 0;
+	svg.addEventListener(
+		'wheel',
+		(e) => {
+			if (state.mode !== 'chips' || state.view === 'payouts') return;
+			const id = hitBet(toBoard(e));
+			if (!id) return;
+			e.preventDefault();
+			const now = performance.now();
+			if (now - wheelT < 110) return;
+			wheelT = now;
+			if (e.deltaY < 0) addChip(id);
+			else removeChip(id, false);
+		},
+		{ passive: false }
+	);
+
+	$('#views').addEventListener('click', (e) => {
+		const b = e.target.closest('button[data-view]');
+		if (b) setView(b.dataset.view);
+	});
+	$('#modes').addEventListener('click', (e) => {
+		const b = e.target.closest('button[data-mode]');
+		if (b) setMode(b.dataset.mode);
+	});
+	$('#denoms').addEventListener('click', (e) => {
+		const b = e.target.closest('button[data-v]');
+		if (b) setDenom(+b.dataset.v);
+	});
+	$('#bUndo').addEventListener('click', undo);
+	$('#bClear').addEventListener('click', clearChips);
+	$('#bNext').addEventListener('click', nextSpin);
+	$('#bSpin').addEventListener('click', spinWheel);
+	$('#bFS').addEventListener('click', toggleFS);
+	$('#bSettings').addEventListener('click', openSettings);
+	document.addEventListener('fullscreenchange', () => ($('#bFS').title = document.fullscreenElement ? 'Leave full screen (F)' : 'Full screen (F)'));
+	// a clicked button keeps focus, and Enter / Space would press it again: give focus back to the page
+	document.addEventListener('click', (e) => {
+		const b = e.target.closest('header button, #toolbar button');
+		if (b) b.blur();
+	});
+
+	playersEl.addEventListener('click', (e) => {
+		if (e.target.isContentEditable) return;
+		const c = e.target.closest('.card');
+		if (c) selectPlayer(+c.dataset.p);
+	});
+	playersEl.addEventListener('dblclick', (e) => {
+		const nm = e.target.closest('.nm');
+		if (!nm) return;
+		const i = +nm.closest('.card').dataset.p;
+		nm.contentEditable = 'true';
+		nm.focus();
+		document.getSelection().selectAllChildren(nm);
+		const done = (keep) => {
+			nm.removeEventListener('blur', onBlur);
+			if (keep) state.players[i].name = nm.textContent.trim().slice(0, 24);
+			commit();
+		};
+		const onBlur = () => done(true);
+		nm.addEventListener('blur', onBlur);
+		nm.addEventListener('keydown', (k) => {
+			if (k.key === 'Enter') {
+				k.preventDefault();
+				nm.blur();
+			} else if (k.key === 'Escape') done(false);
+			k.stopPropagation();
+		});
+	});
+
+	const dlg = $('#settings');
+	document.addEventListener('keydown', (e) => {
+		if (spin) {
+			// the wheel is up: Esc / Enter / Space / S skip to the result, or close it; nothing else reaches the board
+			e.preventDefault();
+			if (['Escape', 'Enter', ' ', 's', 'S'].includes(e.key)) skipOrCloseWheel();
+			return;
+		}
+		if (dlg.open || e.target.isContentEditable || e.target.matches('input, textarea, select')) return;
+		const k = e.key;
+		if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'z') {
+			e.preventDefault();
+			return undo();
+		}
+		if (e.ctrlKey || e.metaKey || e.altKey) return;
+		if (/^[0-9]$/.test(k)) {
+			e.preventDefault();
+			return typeDigit(k);
+		}
+		if (k === 'Enter') return commitTyping();
+		if (k === 'Escape') return typeBuf && cancelTyping();
+		if (k === 'Backspace') {
+			e.preventDefault();
+			if (typeBuf) {
+				typeBuf = typeBuf.slice(0, -1);
+				return renderAll();
+			}
+			return undo();
+		}
+		const quick = state.view === 'payouts';
+		const pi = KEYS.indexOf(k.toUpperCase());
+		if (pi >= 0 && k.length === 1) return quick ? undefined : selectPlayer(pi);
+		switch (k.toLowerCase()) {
+			case 'v': return setView(quick ? 'players' : 'payouts');
+			case 's': return spinWheel();
+			case 'm': return quick ? undefined : setMode('marker');
+			case 'c': return quick ? undefined : setMode('chips');
+			case 'x': return quick ? undefined : setMode('erase');
+			case 'z': return undo();
+			case 'n': return nextSpin();
+			case 'f': return toggleFS();
+			case '[': return stepDenom(-1);
+			case ']': return stepDenom(1);
+		}
+	});
+	let resizeT;
+	addEventListener('resize', () => {
+		clearTimeout(resizeT);
+		resizeT = setTimeout(() => renderPlayers(payouts()), 80);
+	});
+
+	// ================================================================ settings dialog
+	const ptable = $('#ptable');
+	function fillSettings() {
+		ptable.innerHTML =
+			'<thead><tr><th>Key</th><th>Chip</th><th>Name</th><th class="r">Start</th><th class="r">Balance</th><th></th></tr></thead><tbody>' +
+			state.players
+				.map(
+					(p, i) => `<tr data-i="${i}">
+						<td><kbd>${KEYS[i]}</kbd></td>
+						<td><input type="color" value="${p.color}" data-f="color" /></td>
+						<td><input type="text" value="${esc(p.name)}" maxlength="24" placeholder="Player ${i + 1}" data-f="name" /></td>
+						<td><input type="text" inputmode="decimal" class="num" value="${trimNum(p.start)}" data-f="start" /></td>
+						<td><input type="text" inputmode="decimal" class="num" value="${trimNum(balanceOf(p))}" data-f="balance" /></td>
+						<td><label class="chk"><input type="checkbox" ${p.playing ? 'checked' : ''} data-f="playing" /> playing</label></td>
+					</tr>`
+				)
+				.join('') +
+			'</tbody>';
+		$('#sDenoms').value = state.settings.denoms.join(', ');
+		$('#sCur').value = state.settings.currency;
+		$('#sHints').checked = state.settings.hints;
+		$('#sDim').checked = state.settings.dim;
+		$('#sWheel').checked = state.settings.wheel;
+		$('#sSpinSecs').value = state.settings.spinSeconds;
+	}
+	function openSettings() {
+		fillSettings();
+		$('#sStartAll').value = '';
+		dlg.showModal();
+	}
+	// money boxes select their number when clicked, so typing replaces it
+	dlg.addEventListener('focusin', (e) => {
+		if (e.target.matches('input.num')) setTimeout(() => e.target.select());
+	});
+	// a money box that was left empty or not a number goes back to what is stored
+	ptable.addEventListener('change', (e) => {
+		const tr = e.target.closest('tr[data-i]');
+		if (!tr || !e.target.matches('input.num')) return;
+		const p = state.players[+tr.dataset.i];
+		tr.querySelector('[data-f="start"]').value = trimNum(p.start);
+		tr.querySelector('[data-f="balance"]').value = trimNum(balanceOf(p));
+	});
+	function applyStartAll() {
+		const v = parseMoney($('#sStartAll').value);
+		if (v == null || v < 0) return toast('Type the starting amount first', 'bad');
+		state.players.forEach((p) => (p.start = v));
+		commit();
+		fillSettings();
+		toast(`Everyone starts with ${money(v)}`);
+	}
+	$('#sApplyStart').addEventListener('click', applyStartAll);
+	$('#sStartAll').addEventListener('keydown', (e) => {
+		if (e.key !== 'Enter') return;
+		e.preventDefault(); // Enter would close the window (the form's default button)
+		applyStartAll();
+	});
+	ptable.addEventListener('input', (e) => {
+		const tr = e.target.closest('tr[data-i]');
+		if (!tr) return;
+		const i = +tr.dataset.i, p = state.players[i], f = e.target.dataset.f;
+		if (f === 'color') p.color = e.target.value;
+		else if (f === 'name') p.name = e.target.value;
+		else if (f === 'start') {
+			const v = parseMoney(e.target.value);
+			if (v == null) return;
+			p.start = v; // the net stays, so the balance moves with the start
+			tr.querySelector('[data-f="balance"]').value = trimNum(balanceOf(p));
+		} else if (f === 'balance') {
+			const v = parseMoney(e.target.value);
+			if (v == null) return;
+			p.net = round2(v - p.start);
+		}
+		else if (f === 'playing') {
+			p.playing = e.target.checked;
+			if (!state.players.some((q) => q.playing)) {
+				p.playing = e.target.checked = true;
+				toast('At least one player has to be playing', 'bad');
+			}
+			if (!state.players[state.active].playing) state.active = state.players.findIndex((q) => q.playing);
+		}
+		commit();
+	});
+	$('#sDenoms').addEventListener('change', (e) => {
+		const list = [...new Set(e.target.value.split(/[,\s]+/).map(Number).filter((v) => v > 0).map(round2))].sort((a, b) => a - b).slice(0, 8);
+		if (!list.length) {
+			e.target.value = state.settings.denoms.join(', ');
+			return toast('Chip values need at least one number', 'bad');
+		}
+		state.settings.denoms = list;
+		if (!list.includes(state.denom)) state.denom = list[Math.min(1, list.length - 1)];
+		e.target.value = list.join(', ');
+		commit();
+	});
+	$('#sSpinSecs').addEventListener('change', (e) => {
+		const v = Math.round(Number(e.target.value));
+		if (!(v >= 3 && v <= 30)) {
+			e.target.value = state.settings.spinSeconds;
+			return toast('A spin can last 3 to 30 seconds', 'bad');
+		}
+		state.settings.spinSeconds = v;
+		commit();
+	});
+	$('#sCur').addEventListener('input', (e) => {
+		state.settings.currency = e.target.value;
+		commit();
+	});
+	[['#sHints', 'hints'], ['#sDim', 'dim'], ['#sWheel', 'wheel']].forEach(([sel, key]) =>
+		$(sel).addEventListener('change', (e) => {
+			state.settings[key] = e.target.checked;
+			commit(true);
+		})
+	);
+	$('#sClearHist').addEventListener('click', () => {
+		if (!confirm('Clear the spin history and put every balance back to its starting amount?')) return;
+		snapshot();
+		state.history = [];
+		state.players.forEach((p) => (p.net = 0));
+		commit();
+		fillSettings();
+	});
+	$('#sReset').addEventListener('click', () => {
+		if (!confirm('Reset everything — players, colours, chip values, history and the board?')) return;
+		state = defaults();
+		undoStack = [];
+		commit(true);
+		dlg.close();
+		toast('Everything reset');
+	});
+
+	renderAll(true);
+})();
+</script>
+</body>
+</html>

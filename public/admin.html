@@ -1,0 +1,1035 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#0b1d13" />
+<title>CasinoNight · Admin</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230f6b3a'/%3E%3Ccircle cx='32' cy='32' r='18' fill='%23d7262e'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/common.css" />
+<style>
+	body { min-height: 100vh; }
+	#loginView { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+	.loginCard { width: min(380px, 100%); background: linear-gradient(#11301f, #0c2417); border: 1px solid var(--edge2); border-radius: 22px; padding: 30px 24px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); text-align: center; }
+	.loginCard h1 { font: 600 28px Georgia, serif; margin: 8px 0 18px; }
+	#pw { font-size: 18px; text-align: center; }
+	#bLogin { width: 100%; margin-top: 12px; padding: 13px; font-size: 17px; }
+	#loginErr { color: var(--bad); min-height: 22px; margin-top: 12px; font-weight: 600; }
+	.logo { font: 700 13px system-ui; letter-spacing: 0.3em; color: var(--gold); }
+
+	header.top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 12px; padding: 12px 18px; background: linear-gradient(#0f2a1c, #0b1d13); border-bottom: 1px solid var(--edge); flex-wrap: wrap; }
+	header.top h1 { margin: 0; font: 600 22px Georgia, serif; flex: 1; min-width: 160px; }
+	header.top h1 small { font: 600 12px system-ui; color: var(--gold); letter-spacing: 0.2em; display: block; }
+	.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); gap: 16px; padding: 16px; align-items: start; }
+	.card { background: linear-gradient(180deg, #123221, #0e271a); border: 1px solid var(--edge); border-radius: 18px; padding: 18px; min-width: 0; }
+	.card h2 { margin: 0 0 12px; font: 600 21px Georgia, serif; display: flex; align-items: center; gap: 10px; }
+	.card h2 small { font: 500 13px system-ui; color: var(--muted); }
+	.card h3 { margin: 18px 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
+	.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+	.wide { grid-column: 1 / -1; }
+
+	/* round */
+	#rStatus { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 14px; background: #0a1c12; border: 1px solid var(--edge); margin-bottom: 12px; }
+	#rStatus .ball { width: 54px; height: 54px; font-size: 26px; }
+	#rPhase { font: 600 20px Georgia, serif; }
+	#rDetail { color: var(--muted); font-size: 14px; margin-top: 3px; }
+	#rTime { margin-left: auto; font: 700 30px Georgia, serif; color: var(--gold); font-variant-numeric: tabular-nums; }
+	#pad { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; }
+	#pad button { aspect-ratio: 1; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.12); color: #fff; font: 600 17px 'Times New Roman', serif; cursor: pointer; touch-action: manipulation; }
+	#pad button.red { background: var(--red); }
+	#pad button.black { background: #111; }
+	#pad button.green { background: var(--green); }
+	#pad button.sel { outline: 3px solid var(--gold); outline-offset: 2px; }
+	#pad.off button { opacity: 0.35; cursor: default; }
+	#padConfirm { margin-top: 12px; }
+
+	/* players */
+	.prow { border: 1px solid var(--edge); border-radius: 14px; padding: 12px; margin-bottom: 10px; background: rgba(0, 0, 0, 0.15); border-left: 5px solid var(--pc); }
+	.prow .head { display: flex; align-items: center; gap: 10px; }
+	.prow .who { flex: 1; min-width: 0; }
+	.prow .who b { font-size: 17px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.prow .phone { font-size: 13px; color: var(--muted); }
+	.prow .phone.on { color: var(--ok); }
+	.prow .money { text-align: right; }
+	.prow .money b { font: 700 22px Georgia, serif; color: var(--gold); display: block; }
+	.prow .money small { color: var(--muted); font-size: 12px; }
+	.prow .edit { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+	.prow .edit input { width: 110px; flex: 1; min-width: 90px; }
+	.prow .edit .btn, .prow .acts .btn { padding: 8px 11px; font-size: 14px; }
+	.prow .acts { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+	.prow .voice { display: flex; gap: 6px; margin-top: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+	.prow .voice .vstat { flex: 1; min-width: 150px; color: var(--muted); }
+	.prow .voice .vstat.ready { color: var(--ok); }
+	.prow .voice .vstat.failed { color: var(--bad); }
+	.prow .voice .say { width: 150px; flex: none; padding: 7px 10px; font-size: 13px; }
+	.prow .voice .btn { padding: 6px 10px; font-size: 13px; }
+	.codeBox { margin-top: 10px; padding: 12px; border-radius: 12px; background: #0a1c12; border: 1px dashed var(--gold); text-align: center; }
+	.codeBox .code { font: 800 40px ui-monospace, Consolas, monospace; letter-spacing: 0.25em; color: var(--gold); }
+	#savedNames { display: flex; flex-wrap: wrap; gap: 8px; }
+	.sname { display: inline-flex; align-items: center; gap: 4px; padding: 4px 4px 4px 12px; border-radius: 999px; background: #0a1c12; border: 1px solid var(--edge2); font-size: 14px; }
+	.sname b { margin-right: 4px; }
+	.sname small { color: var(--muted); margin-right: 4px; }
+	.sname .btn { padding: 4px 9px; font-size: 12px; border-radius: 999px; }
+	.sname.inuse { opacity: 0.6; }
+	.pausedNote { margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: #3a1414; border: 1px solid #a33; color: #ffc4c4; font-weight: 600; }
+	.codeBox .how { font-size: 13px; color: var(--muted); margin-top: 4px; }
+	#addForm { display: grid; grid-template-columns: 1fr 120px auto auto; gap: 8px; align-items: end; margin-top: 6px; }
+	@media (max-width: 520px) { #addForm { grid-template-columns: 1fr 1fr; } }
+
+	/* settings */
+	/* ball sound timing: the recording's waveform, the markers, a test spin on a small wheel */
+	#wave { display: block; width: 100%; height: 150px; border-radius: 12px; border: 1px solid var(--edge2); background: #081710; cursor: default; touch-action: none; margin-top: 10px; }
+	.sndGrid { display: grid; grid-template-columns: 240px 1fr; gap: 18px; margin-top: 14px; align-items: start; }
+	@media (max-width: 640px) { .sndGrid { grid-template-columns: 1fr; } }
+	.miniWheel { position: relative; width: 240px; height: 240px; margin: 0 auto; }
+	.miniWheel svg { width: 100%; height: 100%; filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.6)); }
+	.miniWheel svg .wnum { fill: #fff; font: 700 17px 'Times New Roman', Times, serif; text-anchor: middle; }
+	#miniFlash { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 6px 14px; border-radius: 999px; background: #3ddc84; color: #04200f; font: 800 18px system-ui; letter-spacing: 0.08em; opacity: 0; pointer-events: none; }
+	#miniFlash.on { animation: landFlash 0.9s ease-out; }
+	@keyframes landFlash { 0% { opacity: 1; transform: translate(-50%, -50%) scale(1.25); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); } }
+	.tField { display: grid; grid-template-columns: auto auto 110px auto auto; justify-content: start; gap: 6px; align-items: center; margin: 4px 0 12px; }
+	.tField input { text-align: center; font: 700 17px ui-monospace, Consolas, monospace; }
+	.tField .btn { padding: 8px 10px; min-width: 52px; }
+	.tLabel { font-weight: 700; margin-top: 4px; display: flex; align-items: center; gap: 8px; }
+	.tLabel i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+	.viewBtns .btn.on { background: linear-gradient(#f3df6e, #d9ba38); color: #1d1600; border-color: #ffe9a0; }
+	.sgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+	.switch { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: #0a1c12; border: 1px solid var(--edge); cursor: pointer; margin-bottom: 14px; }
+	.switch b { display: block; }
+	.switch small { color: var(--muted); }
+	.switch input { width: 26px; height: 26px; }
+
+	/* the round */
+	#gStatus { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 16px; border-radius: 14px; background: #0a1c12; border: 1px solid var(--edge); }
+	#gStatus .big { font: 600 20px Georgia, serif; }
+	#gStatus .left { margin-left: auto; font: 700 26px Georgia, serif; color: var(--gold); font-variant-numeric: tabular-nums; }
+	#gStatus.hot { border-color: var(--bad); background: #2a1214; }
+	#gStatus.over { border-color: var(--gold); background: linear-gradient(90deg, #3a3210, #1d2a12); }
+	.gcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 6px 24px; }
+	#pastGames { list-style: none; padding: 0; margin: 0; font-size: 14px; }
+	#pastGames li { padding: 5px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+	#pastGames b { color: var(--gold); }
+	.prow .rank { font: 700 14px system-ui; color: var(--muted); width: 34px; text-align: center; flex: none; }
+	.prow .rank.top { font-size: 22px; }
+
+	#log { list-style: none; padding: 0; margin: 0; max-height: 420px; overflow: auto; font-size: 14px; }
+	#log li { display: flex; gap: 12px; padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+	#log time { color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
+	.addr { font: 700 18px ui-monospace, Consolas, monospace; color: var(--gold); }
+	.note { font-size: 13px; color: var(--muted); }
+	.toast { top: 74px; }
+</style>
+</head>
+<body>
+<section id="loginView" hidden>
+	<div class="loginCard">
+		<div class="logo">CASINO NIGHT</div>
+		<h1>Admin</h1>
+		<input id="pw" type="password" autocomplete="current-password" placeholder="Password" />
+		<button class="btn primary" id="bLogin">Log in</button>
+		<div id="loginErr"></div>
+	</div>
+</section>
+
+<section id="adminView" hidden>
+	<header class="top">
+		<h1><small>CASINO NIGHT</small>Admin</h1>
+		<a class="btn" href="/tv" target="_blank" rel="noopener">TV screen ↗</a>
+		<button class="btn" id="bLogout">Log out</button>
+	</header>
+	<div class="grid">
+		<div class="card wide" id="gameCard">
+			<h2>Round <span id="gNo"></span> <small id="gInfo"></small></h2>
+			<div id="gStatus"></div>
+			<div class="gcols">
+				<div>
+					<h3>When does this round end?</h3>
+					<div class="row">
+						<input type="time" id="gTime" style="width: 140px" />
+						<button class="btn" id="bSetEnd">Set end time</button>
+						<button class="btn" id="bNoEnd">No end time</button>
+					</div>
+					<div class="note" style="margin-top: 6px">At the end time bets close; chips already down get one last spin, then the best balance wins.</div>
+					<div class="row" style="margin-top: 10px"><button class="btn danger" id="bEndNow">End the round now</button></div>
+				</div>
+				<div>
+					<h3>Start a new round</h3>
+					<div class="row">
+						<label class="field" style="width: 150px">Everyone starts with<input type="number" id="gCash" inputmode="decimal" min="0" step="any" /></label>
+						<button class="btn primary" id="bNewGame" style="align-self: flex-end">Start a new round</button>
+					</div>
+					<div class="note" style="margin-top: 6px">Every balance goes back to this amount and the leaderboard starts again.</div>
+				</div>
+				<div>
+					<h3>Past rounds</h3>
+					<ul id="pastGames"></ul>
+				</div>
+			</div>
+		</div>
+
+		<div class="card">
+			<h2>Spin <span id="rNo"></span> <small id="rTotal"></small></h2>
+			<div id="rStatus"><div id="rBall" class="ball empty">?</div><div><div id="rPhase"></div><div id="rDetail"></div></div><div id="rTime"></div></div>
+			<div class="row">
+				<button class="btn primary" id="bSpin">◉ Spin the wheel</button>
+				<button class="btn" id="bClose">No more bets</button>
+				<button class="btn" id="bNext">Next spin ▶</button>
+				<button class="btn danger" id="bVoid" title="Every bet goes back to its player">Cancel spin</button>
+			</div>
+			<h3>Using the real wheel? Tap the number it landed on</h3>
+			<div id="pad"></div>
+			<div class="row" id="padConfirm" hidden>
+				<button class="btn primary" id="bConfirm"></button>
+				<button class="btn" id="bPadCancel">Not that one</button>
+			</div>
+		</div>
+
+		<div class="card">
+			<h2>Blackjack <small id="bjInfo"></small></h2>
+			<div id="bjState" class="note" style="min-height: 40px"></div>
+			<div class="row" style="margin-top: 10px">
+				<button class="btn primary" id="bBjDeal">Deal now</button>
+				<button class="btn danger" id="bBjVoid">Cancel hand</button>
+			</div>
+			<div class="sgrid" style="margin-top: 14px">
+				<label class="field">Betting time (seconds)<input id="sBjBet" type="number" inputmode="numeric" min="5" max="300" /></label>
+				<label class="field">Time to play a hand (seconds)<input id="sBjTurn" type="number" inputmode="numeric" min="10" max="300" /></label>
+				<label class="field">Show the result for (seconds)<input id="sBjResult" type="number" inputmode="numeric" min="3" max="60" /></label>
+			</div>
+			<div class="row" style="margin-top: 10px"><button class="btn" id="bBjSave">Save blackjack times</button><span class="note" id="bjSaveNote"></span></div>
+			<div class="note" style="margin-top: 10px">The table runs by itself: the betting countdown starts with the first bet, then the cards are dealt, everyone plays at once on their phone (time up = stand), the dealer plays and the next hand opens. 6 decks · the dealer stands on soft 17 · blackjack pays 3 to 2 · insurance pays 2 to 1 · double on any two cards · split up to 4 hands.</div>
+		</div>
+
+		<div class="card">
+			<h2>Three Card Poker <small id="pkInfo"></small></h2>
+			<div id="pkState" class="note" style="min-height: 40px"></div>
+			<div class="row" style="margin-top: 10px">
+				<button class="btn primary" id="bPkDeal">Deal now</button>
+				<button class="btn danger" id="bPkVoid">Cancel hand</button>
+			</div>
+			<div class="sgrid" style="margin-top: 14px">
+				<label class="field">Betting time (seconds)<input id="sPkBet" type="number" inputmode="numeric" min="5" max="300" /></label>
+				<label class="field">Time to decide (seconds)<input id="sPkTurn" type="number" inputmode="numeric" min="5" max="300" /></label>
+				<label class="field">Show the result for (seconds)<input id="sPkResult" type="number" inputmode="numeric" min="3" max="60" /></label>
+			</div>
+			<div class="row" style="margin-top: 10px"><button class="btn" id="bPkSave">Save poker times</button><span class="note" id="pkSaveNote"></span></div>
+			<div class="note" style="margin-top: 10px">The table runs by itself: players put down an Ante and/or Pair Plus, see three cards, then Play (the same again as the Ante) or Fold. Time up = played by the book (Queen-6-4 or better), otherwise folded. The dealer plays with Queen high or better; if not, the Ante pays and the Play bet comes back. Ante bonus: straight 1 · three of a kind 4 · straight flush 5 to 1. Pair Plus: pair 1 · flush 4 · straight 6 · three of a kind 30 · straight flush 40 to 1.</div>
+		</div>
+
+		<div class="card">
+			<h2>Players <small id="pCount"></small></h2>
+			<div id="plist"></div>
+			<h3>Add a player</h3>
+			<form id="addForm" autocomplete="off">
+				<label class="field">Name<input id="aName" maxlength="20" placeholder="Name" /></label>
+				<label class="field">Starts with<input id="aBal" type="number" inputmode="decimal" min="0" step="any" /></label>
+				<label class="field">Chip<input id="aColor" type="color" /></label>
+				<button class="btn primary" type="submit">Add</button>
+			</form>
+			<h3>Names already recorded <small class="note" style="text-transform: none; letter-spacing: 0">— add them without recording again</small></h3>
+			<div id="savedNames"></div>
+		</div>
+
+		<div class="card">
+			<h2>Settings</h2>
+			<label class="switch"><input type="checkbox" id="sAuto" /><span><b>Auto mode</b><small>The countdown starts with the first bet; then "No more bets", the spin, the result and the next round all happen by themselves</small></span></label>
+			<div class="sgrid">
+				<label class="field">Countdown (seconds)<input id="sCountdown" type="number" inputmode="numeric" min="5" max="600" /></label>
+				<label class="field">Spin lasts (seconds)<input id="sSpin" type="number" inputmode="numeric" min="3" max="30" /></label>
+				<label class="field">Show result for (seconds)<input id="sResult" type="number" inputmode="numeric" min="3" max="120" /></label>
+				<label class="field">Chip values<input id="sDenoms" placeholder="1, 5, 10, 25, 100" /></label>
+				<label class="field">Currency<input id="sCur" maxlength="3" /></label>
+				<label class="field">Ball sound on the TV<select id="sBall"><option value="real">The recorded spin</option><option value="eleven">The ElevenLabs ball</option><option value="synth">Made by the browser</option></select></label>
+			</div>
+			<div class="row" style="margin-top: 14px"><button class="btn primary" id="bSave">Save settings</button><span class="note" id="saveNote"></span></div>
+		</div>
+
+		<div class="card wide" id="soundCard" hidden>
+			<h2>Ball sound timing <small>line the recording up with the wheel</small></h2>
+			<div id="sndNone" class="note" hidden>No recording of a spin yet: copy one into <b>public/sounds</b> as <b>spin-0.mp3</b> and run <b>npm run sounds</b>.</div>
+			<div id="sndBox" hidden>
+				<div class="row">
+					<select id="sndFile" style="width: auto"></select>
+					<span class="note" id="sndAbout"></span>
+					<span style="flex: 1"></span>
+					<span class="row viewBtns"><button class="btn on" data-view="all">Whole recording</button><button class="btn" data-view="end">Zoom on the drop</button></span>
+				</div>
+				<canvas id="wave"></canvas>
+				<div class="sndGrid">
+					<div><div class="miniWheel"><svg id="miniWheel" xmlns="http://www.w3.org/2000/svg"></svg><div id="miniFlash">LANDED</div></div></div>
+					<div>
+						<div class="tLabel"><i style="background: #3ddc84"></i>The ball lands at (seconds into the recording)</div>
+						<div class="tField" data-k="land"><button class="btn" data-d="-0.1">−0.1</button><button class="btn" data-d="-0.02">−.02</button><input id="tLand" type="number" step="0.01" min="0" /><button class="btn" data-d="0.02">+.02</button><button class="btn" data-d="0.1">+0.1</button></div>
+						<div class="tLabel"><i style="background: #ff5a5a"></i>Cut the sound off at</div>
+						<div class="tField" data-k="end"><button class="btn" data-d="-0.1">−0.1</button><button class="btn" data-d="-0.02">−.02</button><input id="tEnd" type="number" step="0.01" min="0" /><button class="btn" data-d="0.02">+.02</button><button class="btn" data-d="0.1">+0.1</button></div>
+						<div class="row" style="margin-top: 6px">
+							<button class="btn primary" id="bTest">▶ Test spin</button>
+							<button class="btn" id="bTSave">Save</button>
+							<button class="btn" id="bTAuto">Automatic</button>
+							<span class="note" id="tNote"></span>
+						</div>
+						<div class="note" style="margin-top: 10px">Drag the green line to the click of the ball dropping into its pocket and the red line to where the sound should stop (it fades out there). <b>Test spin</b> plays it here with the wheel, using the spin length from Settings: the green line meets the playhead just as the ball settles and LANDED flashes. Save, and the TV uses it from the next spin. The grey part at the start is what a spin this short skips.</div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<div class="card">
+			<h2>Phones &amp; security</h2>
+			<div class="note">Players open this on their phone (same Wi-Fi), then type their join code:</div>
+			<div id="addrs" style="margin: 8px 0 4px"></div>
+			<div id="joinPaused" class="pausedNote" hidden></div>
+			<label class="switch" style="margin: 10px 0"><input type="checkbox" id="sJoin" /><span><b>Big "scan to join" QR on the TV</b><small>Turn it on while people are joining, off when everyone's in (J on the TV's keyboard flips it too)</small></span></label>
+			<form id="wifiForm" class="row" style="margin: 0 0 14px">
+				<label class="note" for="sWifi" style="flex: 1 1 100%">Wi-Fi name on that card: the network phones must join (the TV's), spelled exactly as it is (capitals count). Empty hides it.</label>
+				<input id="sWifi" maxlength="32" placeholder="e.g. HomeWiFi" autocomplete="off" spellcheck="false" style="flex: 1; min-width: 140px" />
+				<button class="btn" type="submit">Save</button>
+				<div class="note" id="wifiQrNote" style="flex: 1 1 100%"></div>
+			</form>
+			<div class="note">A join code is a word that works once and only for 10 minutes. Joining signs out that player's other phone, so nobody can share or reuse a code. A phone is locked out after 5 wrong codes, and 15 wrong codes in the room pause joining for 2 minutes.</div>
+			<div class="row" style="margin-top: 12px"><button class="btn danger" id="bSignAll">Sign out every phone</button></div>
+			<h3>Admin password</h3>
+			<div id="pwEnv" class="note" hidden>The admin password is set in the <b>.env</b> file on the laptop (ADMIN_PASSWORD). Change it there and restart the server.</div>
+			<form id="pwForm" class="row" hidden>
+				<input id="pwCur" type="password" placeholder="Current password" autocomplete="current-password" style="flex: 1; min-width: 140px" />
+				<input id="pwNew" type="password" placeholder="New password" autocomplete="new-password" style="flex: 1; min-width: 140px" />
+				<button class="btn" type="submit">Change</button>
+			</form>
+		</div>
+
+		<div class="card wide">
+			<h2>Log <small>balance changes, joins and every round</small></h2>
+			<ul id="log"></ul>
+		</div>
+	</div>
+</section>
+
+<div class="toast" id="toast"></div>
+<div class="conn" id="conn" hidden>Reconnecting…</div>
+
+<script type="module">
+	import { connect, api, describe, colorOf, lbl, money, esc, DZ, ranked, medalFor, ordinal, clockTime, timeLeft, createWheel, landAfter, WHEEL } from '/board.js';
+	import { unlockAudio, isSoundOn, setSound, warmBallSounds, ballSoundInfo, createSpinSound, settleTime } from '/fx.js';
+
+	const $ = (s) => document.querySelector(s);
+	let S = null, picked = null, settingsDirty = false;
+	const m$ = (v) => money(S.settings.currency, v);
+	const live = connect('admin', (s) => {
+		S = s;
+		render();
+	}, (ok) => ($('#conn').hidden = ok));
+
+	let toastT;
+	function toast(msg, kind) {
+		const t = $('#toast');
+		t.innerHTML = msg;
+		t.className = 'toast show' + (kind ? ' ' + kind : '');
+		clearTimeout(toastT);
+		toastT = setTimeout(() => (t.className = 'toast'), 2600);
+	}
+	const run = (path, body, done) => api(path, body).then((r) => (done ? done(r) : r)).catch((e) => toast(esc(e.message), 'bad'));
+
+	// ---------------------------------------------------------------- log in / out
+	async function login() {
+		$('#loginErr').textContent = '';
+		try {
+			await api('/api/admin/login', { password: $('#pw').value });
+			$('#pw').value = '';
+			live.reconnect();
+		} catch (e) {
+			$('#loginErr').textContent = e.message;
+		}
+	}
+	$('#bLogin').addEventListener('click', login);
+	$('#pw').addEventListener('keydown', (e) => e.key === 'Enter' && login());
+	$('#bLogout').addEventListener('click', () => run('/api/admin/logout', {}, () => live.reconnect()));
+
+	// ---------------------------------------------------------------- the round
+	$('#bSpin').addEventListener('click', () => run('/api/admin/round/spin'));
+	$('#bClose').addEventListener('click', () => run('/api/admin/round/close'));
+	$('#bNext').addEventListener('click', () => run('/api/admin/round/next'));
+	$('#bVoid').addEventListener('click', () => confirm('Cancel this round? Every chip on the table goes back to its player.') && run('/api/admin/round/void', {}, () => toast('Round cancelled — bets returned')));
+	// the number pad, in order: 0, 00, 1 … 36 (a tap picks, a second button confirms)
+	$('#pad').innerHTML = [0, DZ, ...Array.from({ length: 36 }, (_, i) => i + 1)].map((n) => `<button class="${colorOf(n)}" data-n="${n}">${lbl(n)}</button>`).join('');
+	$('#pad').addEventListener('click', (e) => {
+		const b = e.target.closest('[data-n]');
+		if (!b || $('#pad').classList.contains('off')) return;
+		picked = Number(b.dataset.n);
+		showPick();
+	});
+	function showPick() {
+		document.querySelectorAll('#pad button').forEach((b) => b.classList.toggle('sel', Number(b.dataset.n) === picked));
+		$('#padConfirm').hidden = picked == null;
+		if (picked != null) $('#bConfirm').textContent = `It landed on ${lbl(picked)} ${describe(picked)[0].split(' · ')[0]} — pay out`;
+	}
+	$('#bPadCancel').addEventListener('click', () => {
+		picked = null;
+		showPick();
+	});
+	$('#bConfirm').addEventListener('click', () => {
+		const n = picked;
+		picked = null;
+		showPick();
+		run('/api/admin/round/result', { n });
+	});
+
+	// ---------------------------------------------------------------- the round (of the night)
+	$('#bSetEnd').addEventListener('click', () => {
+		if (!$('#gTime').value) return toast('Pick a time first', 'bad');
+		run('/api/admin/game/end-time', { time: $('#gTime').value }, () => toast(`The round ends at ${clockTime(S.game.endsAt)}`));
+	});
+	$('#bNoEnd').addEventListener('click', () => run('/api/admin/game/end-time', { time: null }, () => toast('No end time')));
+	$('#bEndNow').addEventListener('click', () => confirm('End the round now? Chips already on the table get one last spin, then the best balance wins.') && run('/api/admin/game/end'));
+	$('#bNewGame').addEventListener('click', () => {
+		const cash = Number($('#gCash').value);
+		if (!($('#gCash').value !== '' && cash >= 0)) return toast('Type the starting cash', 'bad');
+		const sure = S.game.ended || confirm(`This round isn't over yet. Start a new one anyway? Everyone goes back to ${m$(cash)}.`);
+		if (sure) run('/api/admin/game/new', { startCash: cash }, () => toast(`Round ${S.game.no + 1}: everyone has ${m$(cash)}`));
+	});
+	$('#savedNames').addEventListener('click', (e) => {
+		const b = e.target.closest('[data-sn]'), chip = e.target.closest('.sname');
+		if (!b || !chip) return;
+		const { spoken, name, say, win } = chip.dataset;
+		if (b.dataset.sn === 'hear') new Audio('/voice/names/' + win).play().catch(() => toast('The browser blocked the sound — click again', 'bad'));
+		else if (b.dataset.sn === 'add') run('/api/admin/player/add', { name, say, balance: S.game.startCash }, () => toast(`${esc(name)} added with their recorded name — press <b>Join code</b> for their phone`));
+		else if (b.dataset.sn === 'forget') confirm(`Delete the recording of "${spoken}"? It would be recorded again if ${name} is added later.`) && run('/api/admin/voice/forget', { spoken });
+	});
+	let cashTyped = false, balTyped = false;
+	$('#gCash').addEventListener('input', () => (cashTyped = true));
+	$('#aBal').addEventListener('input', () => (balTyped = true));
+
+	// ---------------------------------------------------------------- players
+	$('#addForm').addEventListener('submit', (e) => {
+		e.preventDefault();
+		run('/api/admin/player/add', { name: $('#aName').value, balance: Number($('#aBal').value), color: $('#aColor').value }, () => {
+			toast(`${esc($('#aName').value)} added — press <b>Join code</b> to get them on their phone`);
+			$('#aName').value = '';
+			nextColor = true;
+			$('#aName').focus(); // ready for the next one
+		});
+	});
+	let nextColor = true;
+	$('#plist').addEventListener('click', (e) => {
+		const b = e.target.closest('[data-act]'), row = e.target.closest('.prow');
+		if (!b || !row) return;
+		const id = row.dataset.id, p = S.players.find((q) => q.id === id), amt = row.querySelector('.amt');
+		const value = Number(amt.value);
+		const act = b.dataset.act;
+		if (act === 'add' || act === 'take' || act === 'set') {
+			if (amt.value === '' || !Number.isFinite(value) || value < 0) return toast('Type an amount first', 'bad'), amt.focus();
+			const body = act === 'set' ? { id, balance: value } : { id, adjust: act === 'add' ? value : -value };
+			run('/api/admin/player/update', body, () => {
+				amt.value = '';
+				toast(`${esc(p.name)}'s balance changed`);
+			});
+		} else if (act === 'hear') {
+			if (p.voice?.win) new Audio('/voice/names/' + p.voice.win).play().catch(() => toast('The browser blocked the sound — click again', 'bad'));
+		} else if (act === 'voice') {
+			const say = row.querySelector('.say');
+			run('/api/admin/player/voice', { id, say: say.value, remake: true }, () => {
+				delete say.dataset.typed;
+				toast(`Recording ${esc(say.value || p.name)}…`);
+			});
+		} else if (act === 'code') run('/api/admin/player/code', { id });
+		else if (act === 'signout') confirm(`Sign out ${p.name}'s phone? They'll need a new join code.`) && run('/api/admin/player/signout', { id });
+		else if (act === 'rename') {
+			const name = prompt('New name', p.name);
+			if (name && name !== p.name) run('/api/admin/player/update', { id, name });
+		} else if (act === 'remove')
+			confirm(`Remove ${p.name}? Their chips on the table go back to them first, then their ${m$(p.balance + p.onTable)} is gone.`) && run('/api/admin/player/remove', { id });
+	});
+	$('#plist').addEventListener('change', (e) => {
+		if (!e.target.matches('.pcolor')) return;
+		run('/api/admin/player/update', { id: e.target.closest('.prow').dataset.id, color: e.target.value });
+	});
+	$('#plist').addEventListener('keydown', (e) => {
+		if (e.key === 'Enter' && e.target.matches('.amt')) e.target.closest('.prow').querySelector('[data-act="set"]').click();
+		if (e.key === 'Enter' && e.target.matches('.say')) e.target.closest('.prow').querySelector('[data-act="voice"]').click();
+	});
+	$('#plist').addEventListener('input', (e) => e.target.matches('.say') && (e.target.dataset.typed = '1'));
+
+	function playerRow(p) {
+		let row = document.querySelector(`.prow[data-id="${p.id}"]`);
+		if (!row) {
+			row = document.createElement('div');
+			row.className = 'prow';
+			row.dataset.id = p.id;
+			row.innerHTML = `
+				<div class="head">
+					<span class="rank" title="Place on the leaderboard"></span>
+					<input type="color" class="pcolor" title="Chip colour" />
+					<div class="who"><b class="pname"></b><span class="phone"></span></div>
+					<div class="money"><b class="pbal"></b><small class="ptable"></small></div>
+				</div>
+				<div class="edit">
+					<input class="amt" type="number" inputmode="decimal" min="0" step="any" placeholder="Amount" />
+					<button class="btn" data-act="add">+ Add</button>
+					<button class="btn" data-act="take">− Take</button>
+					<button class="btn" data-act="set">Set balance</button>
+				</div>
+				<div class="acts">
+					<button class="btn primary" data-act="code">Join code</button>
+					<button class="btn" data-act="signout">Sign out phone</button>
+					<button class="btn" data-act="rename">Rename</button>
+					<button class="btn danger" data-act="remove">Remove</button>
+				</div>
+				<div class="voice">
+					<span class="vstat"></span>
+					<button class="btn" data-act="hear" title="Hear the announcer say their name">▶</button>
+					<input class="say" maxlength="20" title="How the announcer should say the name, e.g. Shiv-awn for Siobhan" />
+					<button class="btn" data-act="voice" title="Record their name again (with the Say it as spelling)">Remake</button>
+				</div>
+				<div class="codeBox" hidden></div>`;
+		}
+		return row;
+	}
+
+	// ---------------------------------------------------------------- ball sound timing (the recorded spin)
+	// The recording's waveform with two markers to drag: where in it the ball lands (lined up with the wheel's
+	// landing) and where it's cut off. Test spin plays it on a small wheel through the TV's own sound code.
+	const snd = { files: [], file: null, buf: null, auto: null, land: null, end: null, dirty: false, view: 'all', range: null, cols: null, drag: null, spin: null, wheel: null, sound: null, loaded: false };
+	const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+	const r2 = (v) => Math.round(v * 100) / 100;
+	async function loadRecordings() {
+		try {
+			const res = await fetch('/sounds/manifest.json', { cache: 'no-store' });
+			snd.files = res.ok ? (await res.json()).spin || [] : [];
+		} catch {
+			snd.files = [];
+		}
+		$('#soundCard').hidden = false;
+		$('#sndNone').hidden = !!snd.files.length;
+		$('#sndBox').hidden = !snd.files.length;
+		if (!snd.files.length) return;
+		$('#sndFile').innerHTML = snd.files.map((f) => `<option>${esc(f)}</option>`).join('');
+		$('#sndFile').hidden = snd.files.length < 2;
+		// the small wheel, standing still until a test spin
+		snd.wheel = createWheel($('#miniWheel'));
+		snd.wheel({ idx: 0, duration: 8000, seed: { relStart: 40, wf: 1 } }, 0);
+		await pickRecording(snd.files[0]);
+	}
+	async function pickRecording(file) {
+		Object.assign(snd, { file, buf: null, cols: null, dirty: false });
+		drawWave();
+		const ab = await (await fetch('/sounds/' + file, { cache: 'no-store' })).arrayBuffer();
+		snd.buf = await new OfflineAudioContext(1, 44100, 44100).decodeAudioData(ab);
+		snd.auto = settleTime(snd.buf);
+		let peak = 0;
+		const d = snd.buf.getChannelData(0);
+		for (let i = 0; i < d.length; i += 2) peak = Math.max(peak, Math.abs(d[i]));
+		snd.peak = peak || 1;
+		fromSettings(true);
+		setView(snd.view);
+	}
+	/** the saved timing (or the automatic one), unless there are changes not saved yet */
+	function fromSettings(force) {
+		if (!snd.buf || !S || (snd.dirty && !force)) return;
+		const tm = (S.settings.ballTiming || {})[snd.file] || {};
+		snd.land = tm.land != null ? tm.land : snd.auto;
+		snd.end = tm.end != null ? Math.min(tm.end, snd.buf.duration) : snd.buf.duration;
+		snd.savedHow = tm.land != null || tm.end != null ? 'saved' : 'automatic';
+		snd.dirty = false;
+		showTimes();
+	}
+	function showTimes() {
+		if (!snd.buf) return;
+		if (document.activeElement !== $('#tLand')) $('#tLand').value = snd.land.toFixed(2);
+		if (document.activeElement !== $('#tEnd')) $('#tEnd').value = snd.end.toFixed(2);
+		const spin = S.settings.spinSeconds, from = Math.max(0, snd.land - spin * 0.75);
+		$('#sndAbout').textContent = `${snd.buf.duration.toFixed(1)} s recording · a ${spin}-second spin plays ${from.toFixed(1)}–${snd.end.toFixed(1)} s`;
+		$('#tNote').textContent = snd.dirty ? 'Not saved yet' : snd.savedHow === 'saved' ? 'Saved' : 'Automatic (found in the sound)';
+		drawWave();
+	}
+	function setView(v) {
+		snd.view = v;
+		document.querySelectorAll('.viewBtns .btn').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
+		if (!snd.buf) return;
+		const d = snd.buf.duration;
+		snd.range = v === 'end' ? [Math.max(0, Math.min(snd.land, snd.end) - 5), Math.min(d, Math.max(snd.land, snd.end) + 1.5)] : [0, d];
+		snd.cols = null;
+		drawWave();
+	}
+	function drawWave(playAt) {
+		const cv = $('#wave'), W = cv.clientWidth, H = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+		if (!W) return;
+		if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+			cv.width = Math.round(W * dpr);
+			cv.height = Math.round(H * dpr);
+			snd.cols = null;
+		}
+		const g = cv.getContext('2d');
+		g.setTransform(dpr, 0, 0, dpr, 0, 0);
+		g.fillStyle = '#081710';
+		g.fillRect(0, 0, W, H);
+		g.font = '12px system-ui';
+		if (!snd.buf || !snd.range) {
+			g.fillStyle = '#9ab';
+			g.fillText('Loading the recording…', 12, 24);
+			return;
+		}
+		const [a, b] = snd.range, X = (t) => ((t - a) / (b - a)) * W, base = H - 20, mid = base / 2;
+		// the wave's min / max per pixel column, worked out once per view
+		if (!snd.cols) {
+			const d = snd.buf.getChannelData(0), sr = snd.buf.sampleRate;
+			snd.cols = [];
+			for (let x = 0; x < W; x++) {
+				const i0 = Math.floor((a + (x / W) * (b - a)) * sr), i1 = Math.min(d.length, Math.floor((a + ((x + 1) / W) * (b - a)) * sr));
+				let lo = 0, hi = 0;
+				for (let i = i0; i < i1; i++) {
+					if (d[i] < lo) lo = d[i];
+					if (d[i] > hi) hi = d[i];
+				}
+				snd.cols.push([lo / snd.peak, hi / snd.peak]);
+			}
+		}
+		const start = snd.land - S.settings.spinSeconds * 0.75;
+		snd.cols.forEach(([lo, hi], x) => {
+			const t = a + (x / W) * (b - a);
+			g.fillStyle = t < start || t > snd.end ? 'rgba(226, 189, 79, 0.25)' : '#e2bd4f';
+			g.fillRect(x, mid - hi * mid * 0.95, 1, Math.max(1, (hi - lo) * mid * 0.95));
+		});
+		// skipped at this spin length / cut off
+		if (start > a) {
+			g.fillStyle = 'rgba(160, 180, 190, 0.10)';
+			g.fillRect(0, 0, X(start), base);
+		}
+		if (snd.end < b) {
+			g.fillStyle = 'rgba(255, 70, 80, 0.16)';
+			g.fillRect(X(snd.end), 0, W - X(snd.end), base);
+		}
+		// seconds along the bottom
+		const span = b - a, step = span > 16 ? 2 : span > 6 ? 1 : 0.5;
+		g.fillStyle = '#7f9a8c';
+		g.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+		for (let t = Math.ceil(a / step) * step; t <= b; t += step) {
+			const x = Math.round(X(t)) + 0.5;
+			g.beginPath();
+			g.moveTo(x, base);
+			g.lineTo(x, base + 5);
+			g.stroke();
+			g.fillText(`${+t.toFixed(1)}s`, x + 3, H - 5);
+		}
+		const line = (t, color, label, dash) => {
+			const x = Math.round(X(t)) + 0.5;
+			if (x < -1 || x > W + 1) return;
+			g.strokeStyle = color;
+			g.lineWidth = 2;
+			g.setLineDash(dash ? [5, 4] : []);
+			g.beginPath();
+			g.moveTo(x, 0);
+			g.lineTo(x, base);
+			g.stroke();
+			g.setLineDash([]);
+			g.lineWidth = 1;
+			if (label) {
+				g.font = 'bold 12px system-ui';
+				const w = g.measureText(label).width, lx = x + 6 + w > W ? x - 6 - w : x + 6;
+				g.fillStyle = color;
+				g.fillText(label, lx, dash ? base - 8 : 16);
+				g.font = '12px system-ui';
+			}
+		};
+		if (start > a) line(start, '#9fb3ad', `a ${S.settings.spinSeconds}s spin starts here`, true);
+		line(snd.land, '#3ddc84', `lands ${snd.land.toFixed(2)}`);
+		if (snd.end < snd.buf.duration - 0.005 || snd.view === 'end') line(snd.end, '#ff5a5a', `cut ${snd.end.toFixed(2)}`);
+		if (playAt != null) line(playAt, '#ffffff');
+	}
+	function setTime(k, v) {
+		if (!snd.buf || !Number.isFinite(v)) return;
+		const d = snd.buf.duration;
+		if (k === 'land') snd.land = r2(Math.min(Math.max(0.1, v), snd.end - 0.05));
+		else snd.end = r2(Math.min(Math.max(snd.land + 0.05, v), d));
+		snd.dirty = true;
+		showTimes();
+	}
+	// drag the markers
+	const atX = (e) => {
+		const r = $('#wave').getBoundingClientRect(), [a, b] = snd.range;
+		return { t: a + ((e.clientX - r.left) / r.width) * (b - a), px: (b - a) / r.width };
+	};
+	const near = (e) => {
+		if (!snd.buf) return null;
+		const { t, px } = atX(e), dl = Math.abs(t - snd.land) / px, de = Math.abs(t - snd.end) / px;
+		return Math.min(dl, de) > 12 ? null : dl <= de ? 'land' : 'end';
+	};
+	$('#wave').addEventListener('pointerdown', (e) => {
+		snd.drag = near(e);
+		if (snd.drag) $('#wave').setPointerCapture(e.pointerId);
+	});
+	$('#wave').addEventListener('pointermove', (e) => {
+		if (snd.drag) setTime(snd.drag, atX(e).t);
+		else $('#wave').style.cursor = near(e) ? 'ew-resize' : 'default';
+	});
+	$('#wave').addEventListener('pointerup', () => (snd.drag = null));
+	addEventListener('resize', () => {
+		snd.cols = null;
+		drawWave();
+	});
+	document.querySelectorAll('.tField').forEach((f) => {
+		const k = f.dataset.k;
+		f.querySelectorAll('.btn').forEach((b) => b.addEventListener('click', () => setTime(k, snd[k] + Number(b.dataset.d))));
+		f.querySelector('input').addEventListener('change', (e) => setTime(k, Number(e.target.value)));
+	});
+	document.querySelectorAll('.viewBtns .btn').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+	$('#sndFile').addEventListener('change', (e) => pickRecording(e.target.value));
+	$('#bTSave').addEventListener('click', () => {
+		if (!snd.buf) return;
+		const cut = snd.end >= snd.buf.duration - 0.005 ? null : snd.end;
+		run('/api/admin/settings', { ballTiming: { file: snd.file, land: snd.land, end: cut } }, () => {
+			snd.dirty = false;
+			snd.savedHow = 'saved';
+			showTimes();
+			toast('Saved: the TV uses it from the next spin');
+		});
+	});
+	$('#bTAuto').addEventListener('click', () =>
+		run('/api/admin/settings', { ballTiming: { file: snd.file, land: null, end: null } }, () => {
+			fromSettings(true);
+			toast('Back to the automatic timing');
+		})
+	);
+	// a test spin here: the small wheel, and the recording through the TV's own sound code
+	$('#bTest').addEventListener('click', async () => {
+		if (!snd.buf) return;
+		if (!isSoundOn()) setSound(true);
+		unlockAudio();
+		warmBallSounds();
+		for (let i = 0; i < 80 && !ballSoundInfo(); i++) await sleep(100);
+		if (!ballSoundInfo()) return toast('The recording could not be loaded for playing', 'bad');
+		const idx = Math.floor(Math.random() * WHEEL.length);
+		snd.spin = { idx, result: WHEEL[idx], startedAt: performance.now() + 120, duration: S.settings.spinSeconds * 1000, seed: { relStart: Math.random() * 360, wf: 0.8 + Math.random() * 0.4 } };
+		snd.sound = snd.sound || createSpinSound();
+		requestAnimationFrame(testFrame);
+	});
+	function testFrame() {
+		const sp = snd.spin;
+		if (!sp) return;
+		const now = performance.now(), p = snd.wheel(sp, Math.max(0, now - sp.startedAt));
+		snd.sound.frame(sp.startedAt, p, now, sp.startedAt + landAfter(sp), { kind: 'real', file: snd.file, timing: { [snd.file]: { land: snd.land, end: snd.end } } });
+		if (p.landed && !sp.flashed) {
+			sp.flashed = true;
+			const f = $('#miniFlash');
+			f.classList.remove('on');
+			void f.offsetWidth;
+			f.classList.add('on');
+		}
+		const c = snd.sound.clip(), pos = c && c.now >= c.startAt && c.now <= c.endAt + 0.05 ? c.now - c.startAt : null;
+		drawWave(pos);
+		if (now - sp.startedAt < sp.duration + 1500 && snd.spin === sp) requestAnimationFrame(testFrame);
+		else if (snd.spin === sp) {
+			snd.sound.stop();
+			snd.spin = null;
+			drawWave();
+		}
+	}
+	function soundCard() {
+		if (!snd.loaded) {
+			snd.loaded = true;
+			loadRecordings();
+		} else fromSettings();
+	}
+
+	// ---------------------------------------------------------------- settings & security
+	['#sCountdown', '#sSpin', '#sResult', '#sDenoms', '#sCur'].forEach((s) =>
+		$(s).addEventListener('input', () => {
+			settingsDirty = true;
+			$('#saveNote').textContent = 'Not saved yet';
+		})
+	);
+	$('#sJoin').addEventListener('change', (e) => run('/api/admin/settings', { showJoin: e.target.checked }, () => toast(e.target.checked ? 'Join QR on the TV' : 'Join QR off')));
+	let wifiDirty = false; // being typed: the live updates leave it alone
+	$('#sWifi').addEventListener('input', () => (wifiDirty = true));
+	$('#wifiForm').addEventListener('submit', (e) => {
+		e.preventDefault();
+		run('/api/admin/settings', { wifiName: $('#sWifi').value }, () => {
+			wifiDirty = false;
+			const name = $('#sWifi').value.trim();
+			toast(name ? `The join card says: Wi-Fi <b>${esc(name)}</b>` : 'No Wi-Fi name on the join card');
+		});
+	});
+	$('#sBall').addEventListener('change', (e) => run('/api/admin/settings', { ballSound: e.target.value }, () => toast(e.target.selectedOptions[0].textContent)));
+	$('#sAuto').addEventListener('change', (e) => run('/api/admin/settings', { auto: e.target.checked }, () => toast(e.target.checked ? 'Auto mode on' : 'Auto mode off')));
+	$('#bSave').addEventListener('click', () => {
+		const denoms = $('#sDenoms').value.split(/[,\s]+/).filter(Boolean).map(Number);
+		run('/api/admin/settings', { countdownSeconds: $('#sCountdown').value, spinSeconds: $('#sSpin').value, resultSeconds: $('#sResult').value, denoms, currency: $('#sCur').value }, () => {
+			settingsDirty = false;
+			$('#saveNote').textContent = 'Saved';
+			fillSettings();
+		});
+	});
+	// ---------------------------------------------------------------- blackjack
+	let bjDirty = false;
+	['#sBjBet', '#sBjTurn', '#sBjResult'].forEach((id) =>
+		$(id).addEventListener('input', () => {
+			bjDirty = true;
+			$('#bjSaveNote').textContent = 'Not saved yet';
+		})
+	);
+	$('#bBjSave').addEventListener('click', () =>
+		run('/api/admin/settings', { bjBetSeconds: $('#sBjBet').value, bjTurnSeconds: $('#sBjTurn').value, bjResultSeconds: $('#sBjResult').value }, () => {
+			bjDirty = false;
+			$('#bjSaveNote').textContent = 'Saved';
+			renderBj();
+		})
+	);
+	$('#bBjDeal').addEventListener('click', () => run('/api/admin/bj/deal'));
+	$('#bBjVoid').addEventListener('click', () => confirm('Cancel this blackjack hand? Every bet goes back to its player.') && run('/api/admin/bj/void', {}, () => toast('Hand cancelled: every bet went back')));
+	const BJ_PHASE = { betting: 'betting', insurance: 'insurance', playing: 'players playing', dealer: 'the dealer plays', result: 'paid out' };
+	function renderBj() {
+		const b = S.bj, s = S.settings, nameOf = (id) => esc((S.players.find((p) => p.id === id) || {}).name || '?');
+		$('#bjInfo').textContent = `Hand ${b.no} · ${b.closed && b.phase === 'betting' ? 'closed for this round' : BJ_PHASE[b.phase]}`;
+		let html;
+		if (b.phase === 'betting') {
+			const ids = Object.keys(b.bets);
+			html = ids.length ? `Betting: ${ids.map((id) => `<b>${nameOf(id)}</b> ${m$(b.bets[id])}`).join(' · ')}${b.closesAt ? ' · the cards come out when the countdown ends' : ''}` : 'Waiting for the first bet (players open the Blackjack tab on their phone)';
+		} else if (b.phase === 'result') {
+			html = Object.keys(b.results || {}).map((id) => { const n = b.results[id].net; return `<b>${nameOf(id)}</b> ${n > 0 ? '+' + m$(n) : n < 0 ? '−' + m$(-n) : 'push'}`; }).join(' · ');
+		} else html = `At the table: ${Object.keys(b.seats || {}).map((id) => `<b>${nameOf(id)}</b>`).join(', ')}`;
+		$('#bjState').innerHTML = html;
+		$('#bBjDeal').disabled = b.phase !== 'betting' || !Object.keys(b.bets).length;
+		$('#bBjVoid').disabled = b.phase === 'result' || (b.phase === 'betting' && !Object.keys(b.bets).length);
+		if (!bjDirty) {
+			$('#sBjBet').value = s.bjBetSeconds;
+			$('#sBjTurn').value = s.bjTurnSeconds;
+			$('#sBjResult').value = s.bjResultSeconds;
+		}
+	}
+	// ---------------------------------------------------------------- Three Card Poker
+	let pkDirty = false;
+	['#sPkBet', '#sPkTurn', '#sPkResult'].forEach((id) =>
+		$(id).addEventListener('input', () => {
+			pkDirty = true;
+			$('#pkSaveNote').textContent = 'Not saved yet';
+		})
+	);
+	$('#bPkSave').addEventListener('click', () =>
+		run('/api/admin/settings', { pkBetSeconds: $('#sPkBet').value, pkTurnSeconds: $('#sPkTurn').value, pkResultSeconds: $('#sPkResult').value }, () => {
+			pkDirty = false;
+			$('#pkSaveNote').textContent = 'Saved';
+			renderPk();
+		})
+	);
+	$('#bPkDeal').addEventListener('click', () => run('/api/admin/pk/deal'));
+	$('#bPkVoid').addEventListener('click', () => confirm('Cancel this poker hand? Every bet goes back to its player.') && run('/api/admin/pk/void', {}, () => toast('Hand cancelled: every bet went back')));
+	const PK_PHASE = { betting: 'betting', deciding: 'players deciding', reveal: 'the dealer turns over', result: 'paid out' };
+	function renderPk() {
+		const k = S.pk, s = S.settings, nameOf = (id) => esc((S.players.find((p) => p.id === id) || {}).name || '?');
+		$('#pkInfo').textContent = `Hand ${k.no} · ${k.closed && k.phase === 'betting' ? 'closed for this round' : PK_PHASE[k.phase]}`;
+		let html;
+		if (k.phase === 'betting') {
+			const ids = Object.keys(k.bets);
+			html = ids.length ? `Betting: ${ids.map((id) => `<b>${nameOf(id)}</b> ${m$(k.bets[id].ante + k.bets[id].pair)}`).join(' · ')}${k.closesAt ? ' · the cards come out when the countdown ends' : ''}` : 'Waiting for the first bet (players open the Poker tab on their phone)';
+		} else if (k.phase === 'result') {
+			html = Object.keys(k.results || {}).map((id) => { const n = k.results[id].net; return `<b>${nameOf(id)}</b> ${n > 0 ? '+' + m$(n) : n < 0 ? '−' + m$(-n) : 'even'}`; }).join(' · ');
+		} else html = `At the table: ${Object.keys(k.seats || {}).map((id) => `<b>${nameOf(id)}</b>${k.seats[id].decision === 'play' ? ' plays' : k.seats[id].decision === 'fold' ? ' folds' : ''}`).join(', ')}`;
+		$('#pkState').innerHTML = html;
+		$('#bPkDeal').disabled = k.phase !== 'betting' || !Object.keys(k.bets).length;
+		$('#bPkVoid').disabled = k.phase === 'result' || (k.phase === 'betting' && !Object.keys(k.bets).length);
+		if (!pkDirty) {
+			$('#sPkBet').value = s.pkBetSeconds;
+			$('#sPkTurn').value = s.pkTurnSeconds;
+			$('#sPkResult').value = s.pkResultSeconds;
+		}
+	}
+	function fillSettings() {
+		const s = S.settings;
+		renderBj();
+		renderPk();
+		$('#sAuto').checked = s.auto;
+		$('#sJoin').checked = !!s.showJoin;
+		if (!wifiDirty) $('#sWifi').value = s.wifiName || '';
+		$('#sBall').value = s.ballSound || 'real';
+		if (settingsDirty) return; // don't overwrite what's being typed
+		$('#sCountdown').value = s.countdownSeconds;
+		$('#sSpin').value = s.spinSeconds;
+		$('#sResult').value = s.resultSeconds;
+		$('#sDenoms').value = s.denoms.join(', ');
+		$('#sCur').value = s.currency;
+	}
+	$('#bSignAll').addEventListener('click', () => confirm('Sign out every phone? Everyone will need a new join code.') && run('/api/admin/phones/signout', {}, () => toast('Every phone signed out')));
+	$('#pwForm').addEventListener('submit', (e) => {
+		e.preventDefault();
+		run('/api/admin/password', { current: $('#pwCur').value, next: $('#pwNew').value }, () => {
+			$('#pwCur').value = $('#pwNew').value = '';
+			toast('Password changed');
+		});
+	});
+
+	// ---------------------------------------------------------------- drawing
+	function render() {
+		const A = S.admin;
+		if (!A?.players) {
+			// not logged in: the server sent no admin data at all
+			$('#adminView').hidden = true;
+			$('#loginView').hidden = false;
+			if (A?.signedOut) $('#loginErr').textContent = 'You were logged out';
+			return;
+		}
+		$('#loginView').hidden = true;
+		$('#adminView').hidden = false;
+		soundCard();
+		const r = S.round;
+
+		// round
+		$('#rNo').textContent = r.no;
+		const onTable = S.players.reduce((t, p) => t + p.onTable, 0);
+		$('#rTotal').textContent = onTable ? `${m$(onTable)} on the table` : '';
+		const ball = $('#rBall');
+		if (r.phase === 'result') {
+			ball.className = 'ball ' + colorOf(r.result);
+			ball.textContent = lbl(r.result);
+			const won = Object.values(r.payouts || {}).reduce((t, x) => t + x.win, 0);
+			$('#rPhase').textContent = describe(r.result)[0];
+			$('#rDetail').textContent = `${m$(won)} won · ${S.game.ended ? 'that was the last spin of the round' : S.settings.auto ? 'the next spin starts by itself' : 'press Next spin when everyone has seen it'}`;
+		} else {
+			ball.className = 'ball empty';
+			ball.textContent = '?';
+			$('#rPhase').textContent = { betting: 'Taking bets', closed: 'No more bets', spinning: 'Spinning…' }[r.phase];
+			$('#rDetail').textContent =
+				r.phase === 'betting'
+					? S.settings.auto
+						? r.closesAt
+							? 'Auto: the wheel spins when the countdown ends'
+							: 'Auto: the countdown starts with the first bet'
+						: 'Spin the wheel when everyone is in — or close bets and spin the real wheel'
+					: r.phase === 'closed'
+						? r.spinAt
+							? 'The wheel is about to spin'
+							: 'Spin the wheel, or tap the number the real wheel landed on'
+						: 'The result pays out when the ball stops';
+		}
+		const over = S.game.ended, canResult = !over && (r.phase === 'betting' || r.phase === 'closed');
+		$('#bSpin').disabled = over || !(r.phase === 'betting' || (r.phase === 'closed' && !r.spinAt));
+		$('#bClose').disabled = over || S.game.closing || r.phase !== 'betting';
+		$('#bNext').disabled = over || S.game.closing || r.phase !== 'result';
+		$('#bVoid').disabled = over || r.phase === 'result';
+		$('#bNext').classList.toggle('cue', r.phase === 'result' && !S.settings.auto);
+		$('#pad').classList.toggle('off', !canResult);
+		if (!canResult && picked != null) {
+			picked = null;
+			showPick();
+		}
+
+		renderGame();
+
+		// players (in the order they were added, so a row doesn't move while you're typing in it)
+		const order = ranked(S.players), list = $('#plist'), places = new Map(order.map((p) => [p.id, p]));
+		$('#pCount').textContent = `${S.players.length} player${S.players.length === 1 ? '' : 's'}`;
+		const keep = new Set(S.players.map((p) => p.id));
+		list.querySelectorAll('.prow').forEach((row) => keep.has(row.dataset.id) || row.remove());
+		S.players.forEach((p, i) => {
+			const row = playerRow(p), info = A.players.find((x) => x.id === p.id) || {}, place = places.get(p.id);
+			if (list.children[i] !== row) list.insertBefore(row, list.children[i] || null);
+			row.style.setProperty('--pc', p.color);
+			const rk = row.querySelector('.rank'), medal = medalFor(place, order);
+			rk.textContent = medal || ordinal(place.rank);
+			rk.classList.toggle('top', !!medal);
+			const color = row.querySelector('.pcolor');
+			if (document.activeElement !== color) color.value = p.color;
+			row.querySelector('.pname').textContent = p.name;
+			row.querySelector('.pbal').textContent = m$(p.balance);
+			row.querySelector('.ptable').textContent = p.onTable ? `+ ${m$(p.onTable)} on the table` : '';
+			// their name in the announcer's voice
+			const vs = row.querySelector('.vstat'), v = info.voice || {}, sayBox = row.querySelector('.say');
+			vs.className = 'vstat ' + (v.status || '');
+			vs.textContent =
+				{ ready: '🔊 Name recorded', making: '⏳ Recording their name…', failed: `⚠️ Couldn't record the name: ${v.error || 'unknown error'}`, off: 'No name voice (add ELEVENLABS_API_KEY to .env)' }[v.status] || '';
+			row.querySelector('[data-act="hear"]').disabled = !p.voice?.win;
+			row.querySelector('[data-act="voice"]').disabled = v.status === 'off' || v.status === 'making';
+			sayBox.placeholder = `Say it as… (${p.name})`;
+			if (!sayBox.dataset.typed && document.activeElement !== sayBox) sayBox.value = v.say || '';
+			const ph = row.querySelector('.phone');
+			ph.className = 'phone' + (info.phone?.online ? ' on' : '');
+			ph.textContent = info.phone?.online ? '● Phone connected' : info.phone?.signedIn ? 'Phone joined (not open now)' : 'No phone yet';
+			const box = row.querySelector('.codeBox');
+			box.hidden = !info.code;
+			if (info.code) {
+				box.dataset.expires = info.code.expiresAt;
+				box.innerHTML = `<div class="code">${esc(info.code.code)}</div><div class="how">${esc(p.name)} scans the TV's QR (or opens <b>${esc(A.addresses[0] || S.join)}</b>) and types this word · works once · <span class="exp"></span></div>`;
+			}
+		});
+		if (nextColor && A.nextColor) {
+			$('#aColor').value = A.nextColor; // the server's next free chip colour
+			nextColor = false;
+		}
+		if (!balTyped) $('#aBal').value = S.game.startCash; // a new player starts with the round's cash
+
+		// names already recorded: add one in a click (no new recording), hear it, or forget it
+		const sn = A.savedNames || [];
+		$('#savedNames').innerHTML = sn.length
+			? sn
+					.map(
+						(x) => `<span class="sname${x.inUse ? ' inuse' : ''}" data-spoken="${esc(x.spoken)}" data-name="${esc(x.name)}" data-say="${esc(x.say)}" data-win="${esc(x.win)}">
+							<b>${esc(x.name)}</b>${x.say ? `<small>"${esc(x.say)}"</small>` : ''}
+							<button class="btn" data-sn="hear" title="Hear it">▶</button>
+							${x.inUse ? '<small>at the table</small>' : `<button class="btn primary" data-sn="add" title="Add ${esc(x.name)} to the table">+ Add</button><button class="btn" data-sn="forget" title="Delete this recording">✕</button>`}
+						</span>`
+					)
+					.join('')
+			: '<span class="note">None yet — a player\'s name is kept here once it has been recorded</span>';
+		$('#joinPaused').hidden = !A.joinPausedUntil;
+
+		fillSettings();
+		$('#addrs').innerHTML = (A.addresses.length ? A.addresses : [S.join]).map((a) => `<div class="addr">http://${esc(a)}</div>`).join('');
+		$('#pwEnv').hidden = !A.passwordInEnv;
+		$('#pwForm').hidden = A.passwordInEnv;
+		$('#wifiQrNote').innerHTML = {
+			on: '📶 The card also has a QR code that joins this Wi-Fi (the password comes from <b>WIFI_PASSWORD</b> in .env)',
+			noname: 'Type the Wi-Fi name to put a QR code that joins it on the card (the password is in .env)',
+			long: 'The Wi-Fi name and password are too long for a QR code on the card: it shows the name only',
+			off: 'For a QR code that joins the Wi-Fi too, put <b>WIFI_PASSWORD=…</b> in .env and restart the server'
+		}[A.wifiQr] || '';
+		$('#log').innerHTML = A.log.map((l) => `<li><time>${new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time><span>${esc(l.text)}</span></li>`).join('') || '<li class="note">Nothing yet</li>';
+	}
+
+	let lastGameNo = null;
+	function renderGame() {
+		const g = S.game, el = $('#gStatus');
+		if (lastGameNo !== g.no) {
+			lastGameNo = g.no;
+			$('#gTime').value = ''; // a new round: its own end time
+		}
+		$('#gNo').textContent = g.no;
+		$('#gInfo').textContent = `started ${clockTime(g.startedAt)} · ${m$(g.startCash)} each`;
+		const list = ranked(S.players), lead = list[0];
+		if (g.ended) {
+			const st = g.standings || [], top = st[0]?.balance ?? 0, winners = st.filter((s) => s.balance === top && top > 0);
+			el.className = 'over';
+			el.innerHTML = `<span class="big">🏆 Over — ${winners.length ? esc(winners.map((w) => w.name).join(' & ')) + ` won with ${m$(top)}` : 'no winner'}</span><span class="note">Hand out the prize, then start a new round</span>`;
+		} else if (g.closing) {
+			el.className = 'hot';
+			el.innerHTML = `<span class="big">🔔 Time's up — last spin</span><span class="note">${S.settings.auto ? 'It spins by itself' : 'Spin the wheel (or tap the real wheel\'s number) to finish the round'}</span>`;
+		} else {
+			el.className = '';
+			const ahead = lead && lead.total > 0 && (list.length === 1 || lead.total > list[1].total);
+			el.innerHTML = `<span class="big">${g.endsAt ? `Ends at ${clockTime(g.endsAt)}` : 'No end time yet'}</span><span class="note">${ahead ? `👑 ${esc(lead.name)} leads with ${m$(lead.total)}` : lead ? 'Everyone is level' : ''}</span><span class="left" id="gLeft"></span>`;
+		}
+		$('#bSetEnd').disabled = $('#bNoEnd').disabled = $('#bEndNow').disabled = g.ended || g.closing;
+		$('#bNewGame').classList.toggle('cue', g.ended);
+		if (!cashTyped) $('#gCash').value = g.startCash;
+		if (g.endsAt && !$('#gTime').value) {
+			const d = new Date(g.endsAt);
+			$('#gTime').value = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+		}
+		$('#pastGames').innerHTML =
+			S.pastGames.map((x) => `<li>Round ${x.no} · ${clockTime(x.endedAt)} · ${x.top.map((s, i) => (i ? `${esc(s.name)} ${m$(s.balance)}` : `🏆 <b>${esc(s.name)}</b> ${m$(s.balance)}`)).join(' · ')}</li>`).join('') ||
+			'<li class="note">None yet</li>';
+	}
+
+	// the countdowns and the join codes' time left
+	setInterval(() => {
+		if (!S?.admin?.players) return;
+		const r = S.round, now = live.clock(), gl = $('#gLeft'), jp = S.admin.joinPausedUntil;
+		if (jp) $('#joinPaused').textContent = jp > now ? `⚠️ Joining is paused for ${timeLeft(jp - now)} — too many wrong join codes, someone may be guessing` : '';
+		if (gl) gl.textContent = S.game.endsAt && !S.game.ended && !S.game.closing ? `${timeLeft(S.game.endsAt - now)} left` : '';
+		const secs = r.phase === 'betting' && r.closesAt ? Math.max(0, Math.ceil((r.closesAt - now) / 1000)) : null;
+		$('#rTime').textContent = secs == null ? '' : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+		document.querySelectorAll('.codeBox:not([hidden])').forEach((box) => {
+			const left = Math.max(0, Math.round((Number(box.dataset.expires) - now) / 1000));
+			const exp = box.querySelector('.exp');
+			if (exp) exp.textContent = left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left` : 'expired — make a new one';
+		});
+	}, 250);
+</script>
+</body>
+</html>

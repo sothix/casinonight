@@ -1,0 +1,14 @@
+# secrets: copy .env.example to .env
+.env
+
+# the saved game (players, balances, admin password hash) and players' recorded name clips
+data/
+voice-names/
+
+# local tool settings
+.claude/
+
+# Hobo is a commercial font: bring your own copy to remake the felt art (see README)
+hobo.ttf
+
+node_modules/

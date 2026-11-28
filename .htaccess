@@ -1,0 +1,6 @@
+# This folder sits in WAMP's www, but the game is served by its own Node server (npm start).
+# Stop Apache from handing out the admin password (.env), the saved game (data/) or the server's code.
+<FilesMatch "^(\.env|server\.js|package\.json|state\.json.*)$">
+	Require all denied
+</FilesMatch>
+RedirectMatch 403 /data(/|$)

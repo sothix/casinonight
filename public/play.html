@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b1d13" />
+<title>CasinoNight</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230f6b3a'/%3E%3Ccircle cx='32' cy='32' r='18' fill='%23d7262e'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/common.css" />
+<style>
+	body { min-height: 100vh; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+
+	/* ---------- join ---------- */
+	#joinView { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+	.joinCard { width: min(380px, 100%); text-align: center; background: linear-gradient(#11301f, #0c2417); border: 1px solid var(--edge2); border-radius: 22px; padding: 30px 24px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
+	.logo { font: 700 13px system-ui; letter-spacing: 0.3em; color: var(--gold); }
+	.joinCard h1 { font: 600 30px Georgia, serif; margin: 10px 0 6px; }
+	.joinCard p { color: var(--muted); margin: 0 0 22px; }
+	#code { text-align: center; font: 700 30px ui-monospace, Consolas, monospace; letter-spacing: 0.25em; text-transform: uppercase; padding: 14px; }
+	#code::placeholder { letter-spacing: 0.05em; font-size: 22px; opacity: 0.5; }
+	#bJoin { width: 100%; margin-top: 14px; padding: 14px; font-size: 18px; }
+	#joinErr { color: var(--bad); min-height: 22px; margin-top: 12px; font-weight: 600; }
+	#signedOut { color: var(--gold); margin-bottom: 16px; font-weight: 600; }
+
+	/* ---------- game ---------- */
+	.stick { position: sticky; top: 0; z-index: 10; }
+	#top {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+		background: linear-gradient(#0f2a1c, #0b1d13);
+		border-bottom: 1px solid var(--edge);
+	}
+	#top .who { flex: 1; min-width: 0; }
+	#myName { display: block; font-weight: 700; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	#myTable { display: block; font-size: 13px; color: var(--muted); }
+	#top .bal { text-align: right; }
+	#myBal { display: block; font: 700 26px/1.1 Georgia, serif; color: var(--gold); }
+	#myLast { display: block; font: 700 12.5px system-ui, sans-serif; color: var(--muted); margin-top: 2px; white-space: nowrap; }
+	#myLast.up { color: var(--gold); }
+	#myLast.down { color: #ff9a9a; }
+	#top .iconBtn { flex: none; background: rgba(0, 0, 0, 0.25); border: 1px solid var(--edge2); border-radius: 10px; padding: 6px 9px; font-weight: 700; cursor: pointer; }
+	#bRank { color: var(--gold); }
+	#banner { background: #0a1c12; border-bottom: 1px solid var(--edge); font-weight: 600; }
+	.bRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 14px; min-height: 44px; }
+	#roundLine { padding: 0 14px 8px; font-size: 13.5px; color: var(--muted); margin-top: -4px; }
+	#roundLine.warm { color: var(--gold); }
+	#roundLine.hot { color: #fff; background: #6a161b; padding-top: 6px; margin-top: 0; animation: flashBg 0.8s steps(2) infinite; }
+	.sheet { position: fixed; inset: 0; z-index: 45; background: rgba(0, 0, 0, 0.6); display: grid; align-items: end; }
+	.sheetBox { background: linear-gradient(#11301f, #0c2417); border-top: 1px solid var(--edge2); border-radius: 22px 22px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); max-height: 80vh; overflow: auto; }
+	.sheetBox h2 { margin: 0 0 10px; font: 600 22px Georgia, serif; }
+	.lbItem { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+	.lbItem .rk { width: 38px; text-align: center; font-weight: 700; color: var(--muted); }
+	.lbItem .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+	.lbItem .tot { font: 700 18px Georgia, serif; }
+	.lbItem.me { background: rgba(255, 213, 74, 0.1); border-radius: 10px; }
+	.lbItem.me .nm { color: var(--gold); }
+	.streak { font-weight: 800; color: #ff9a4a; white-space: nowrap; }
+	#overOv { z-index: 50; } /* above the leaderboard sheet */
+	.overCard { text-align: center; padding: 26px 22px; border-radius: 22px; background: linear-gradient(#3a3210, #1d2a12); border: 2px solid var(--gold); width: min(92vw, 400px); animation: pop 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+	.overCard h2 { font: 900 30px/1.1 Georgia, serif; color: var(--gold); margin: 8px 0; }
+	.overCard p { font-size: 17px; margin: 8px 0; }
+	#banner.closed { background: #4a1014; color: #fff; animation: flashBg 0.6s steps(2) infinite; }
+	@keyframes flashBg { 50% { background: #7a1a20; } }
+	#banner.won { background: linear-gradient(90deg, #4a3a08, #2a2a0c); color: var(--gold); }
+	#bTime { font: 700 22px Georgia, serif; color: var(--gold); font-variant-numeric: tabular-nums; }
+	#bTime.hurry { color: var(--bad); }
+	main { padding: 8px 6px calc(150px + env(safe-area-inset-bottom)); }
+	#board { width: 100%; height: auto; }
+	#bar, #bjBar, #pkBar {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 10;
+		padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+		background: linear-gradient(rgba(11, 29, 19, 0.92), #0b1d13);
+		border-top: 1px solid var(--edge);
+		backdrop-filter: blur(6px);
+	}
+	#denoms, #bjDenoms, #pkDenoms { display: flex; justify-content: center; gap: 10px; margin-bottom: 10px; }
+	#denoms .denom, #bjDenoms .denom, #pkDenoms .denom { width: 50px; height: 50px; font-size: 15px; }
+	.acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+	.acts .btn { padding: 11px 6px; font-size: 15px; }
+	#lastAct { text-align: center; font-size: 13px; color: var(--muted); min-height: 18px; margin-bottom: 6px; }
+	#lastAct b { color: var(--text); }
+	.wheelBox svg { width: min(88vw, 60vh); height: min(88vw, 60vh); }
+	.myWin { font: 700 24px Georgia, serif; color: var(--gold); text-align: center; min-height: 30px; }
+	.myWin.none { color: var(--muted); font-weight: 500; font-size: 18px; }
+	.toast { top: calc(120px + env(safe-area-inset-top)); }
+
+	/* ---------- which game: roulette or blackjack ---------- */
+	#gameTabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; padding: 6px 10px; background: #0a1c12; border-bottom: 1px solid var(--edge); }
+	#gameTabs button { padding: 8px 4px; border-radius: 10px; border: 1px solid var(--edge2); background: rgba(0, 0, 0, 0.25); font-weight: 700; font-size: 14px; white-space: nowrap; color: var(--muted); cursor: pointer; }
+	#gameTabs button.on { background: linear-gradient(#f3df6e, #d9ba38); color: #1d1600; border-color: #ffe9a0; }
+
+	/* ---------- blackjack ---------- */
+	#bjMain { padding: 14px 10px calc(200px + env(safe-area-inset-bottom)); }
+	.bjFelt { background: radial-gradient(ellipse at 50% 0%, #1b7a45, #0e4d2b 75%); border: 2px solid #d4af37; border-radius: 26px; padding: 14px 10px 16px; box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.35); text-align: center; }
+	/* the CasinoNight logo, printed faintly on the card tables' felt */
+	.bjFelt { position: relative; }
+	.bjFelt::before { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: url('/logo-felt.png') center / min(92%, 420px) auto no-repeat; opacity: 0.2; pointer-events: none; }
+	.bjFelt > * { position: relative; }
+	.bjLabel { font: 600 11.5px system-ui; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255, 255, 255, 0.72); }
+	#bjDealer { font-size: 24px; margin: 8px 0 6px; min-height: 84px; }
+	#bjMsg { font: 800 21px/1.2 Georgia, serif; color: var(--gold); min-height: 26px; margin: 10px 0 6px; }
+	.bjHand { display: inline-block; vertical-align: top; margin: 6px 4px; padding: 8px 10px; border-radius: 14px; border: 2px solid transparent; }
+	.bjHand.active { border-color: var(--gold); box-shadow: 0 0 18px rgba(255, 213, 74, 0.35); }
+	.bjHand .hand { font-size: 30px; }
+	.bjHand.small .hand { font-size: 22px; }
+	.bjHand .meta { margin-top: 8px; font-size: 13px; color: rgba(255, 255, 255, 0.85); }
+	.bjSpot { width: 96px; height: 96px; border-radius: 50%; border: 2px dashed rgba(255, 255, 255, 0.55); display: grid; place-items: center; margin: 12px auto; font: 700 21px Georgia, serif; color: #fff; }
+	.bjSpot small { font: 600 13px/1.3 system-ui; color: rgba(255, 255, 255, 0.75); }
+	.bjRules { margin-top: 10px; font-size: 11px; color: rgba(255, 255, 255, 0.55); }
+	#bjOthers { margin-top: 12px; font-size: 13.5px; color: var(--muted); text-align: center; line-height: 1.7; }
+	#bjOthers b { color: var(--text); }
+	.bjActs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+	.bjActs.three { grid-template-columns: repeat(3, 1fr); }
+	.bjActs.two { grid-template-columns: 1fr 1fr; }
+	.bjActs .btn { padding: 13px 6px; font-size: 16px; }
+	/* ---------- Three Card Poker ---------- */
+	#pkMain { padding: 14px 10px calc(200px + env(safe-area-inset-bottom)); }
+	#pkDealer { font-size: 22px; margin: 8px 0 6px; min-height: 77px; }
+	#pkMine { font-size: 30px; margin: 10px 0 6px; min-height: 105px; }
+	#pkMsg { font: 800 19px/1.25 Georgia, serif; color: var(--gold); min-height: 24px; margin: 8px 0 4px; }
+	.pkSpots { display: flex; justify-content: center; gap: 12px; margin: 10px 0 4px; }
+	.pkSpot { width: 84px; height: 84px; border-radius: 50%; border: 2px dashed rgba(255, 255, 255, 0.5); display: grid; place-items: center; align-content: center; color: #fff; cursor: pointer; background: rgba(0, 0, 0, 0.15); }
+	.pkSpot b { font: 700 18px Georgia, serif; }
+	.pkSpot small { font: 700 10.5px system-ui; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 255, 255, 0.75); }
+	.pkSpot.on { border: 3px solid var(--gold); box-shadow: 0 0 16px rgba(255, 213, 74, 0.45); }
+	.pkSpot.won { border: 3px solid var(--gold); background: rgba(255, 213, 74, 0.18); }
+	.pkSpot.lost { opacity: 0.45; }
+	#pkOthers { margin-top: 12px; font-size: 13.5px; color: var(--muted); text-align: center; line-height: 1.7; }
+	#pkOthers b { color: var(--text); }
+	#pkLine { text-align: center; font-size: 13px; color: var(--muted); min-height: 18px; margin-bottom: 6px; }
+	#bjLine { text-align: center; font-size: 13px; color: var(--muted); min-height: 18px; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+<section id="joinView" hidden>
+	<div class="joinCard">
+		<div class="logo">CASINO NIGHT</div>
+		<h1>Join the table</h1>
+		<div id="signedOut" hidden>This phone was signed out.</div>
+		<p>Type the word the host gives you</p>
+		<input id="code" maxlength="8" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="e.g. FROG" />
+		<button class="btn primary" id="bJoin">Join</button>
+		<div id="joinErr"></div>
+	</div>
+</section>
+
+<section id="gameView" hidden>
+	<div class="stick">
+		<header id="top">
+			<span class="chipdot" id="myChip"></span>
+			<div class="who"><b id="myName"></b><span id="myTable"></span></div>
+			<button class="iconBtn" id="bRank" title="The leaderboard">🏆 <span id="myRank">–</span></button>
+			<button class="iconBtn" id="bSnd" title="Sound on / off">🔊</button>
+			<div class="bal"><span class="label">Balance</span><b id="myBal"></b><span id="myLast"></span></div>
+		</header>
+		<div id="banner"><div class="bRow"><span id="bText"></span><span id="bTime"></span></div><div id="roundLine" hidden></div></div>
+		<div id="gameTabs"><button data-game="roulette">🎡 Roulette</button><button data-game="bj">🃏 Blackjack</button><button data-game="pk">♠ Poker</button></div>
+	</div>
+	<main id="rlMain"><svg id="board" xmlns="http://www.w3.org/2000/svg"></svg></main>
+	<footer id="bar">
+		<div id="lastAct"></div>
+		<div id="denoms"></div>
+		<div class="acts">
+			<button class="btn" id="bUndo">↶ Undo</button>
+			<button class="btn" id="bRemove" title="Then tap a chip to take it back">✕ Remove</button>
+			<button class="btn" id="bRepeat" title="The same bets as your last round">⟳ Repeat</button>
+			<button class="btn" id="bClear">Clear</button>
+		</div>
+	</footer>
+
+	<main id="bjMain" hidden>
+		<div class="bjFelt">
+			<div class="bjLabel">Dealer</div>
+			<div class="hand" id="bjDealer"></div>
+			<div id="bjDealerVal"></div>
+			<div id="bjMsg"></div>
+			<div id="bjHands"></div>
+			<div class="bjRules">Blackjack pays 3 to 2 · dealer stands on soft 17 · insurance pays 2 to 1</div>
+		</div>
+		<div id="bjOthers"></div>
+	</main>
+	<footer id="bjBar" hidden>
+		<div id="bjLine"></div>
+		<div id="bjDenoms"></div>
+		<div class="bjActs" id="bjActs"></div>
+	</footer>
+
+	<main id="pkMain" hidden>
+		<div class="bjFelt">
+			<div class="bjLabel">Dealer</div>
+			<div class="hand" id="pkDealer"></div>
+			<div id="pkDealerVal"></div>
+			<div id="pkMsg"></div>
+			<div class="hand" id="pkMine"></div>
+			<div id="pkMineVal"></div>
+			<div class="pkSpots" id="pkSpots"></div>
+			<div class="bjRules">The dealer plays with Queen high or better · Pair Plus: pair 1 · flush 4 · straight 6 · three of a kind 30 · straight flush 40 to 1 · Ante bonus: straight 1 · three of a kind 4 · straight flush 5 to 1</div>
+		</div>
+		<div id="pkOthers"></div>
+	</main>
+	<footer id="pkBar" hidden>
+		<div id="pkLine"></div>
+		<div id="pkDenoms"></div>
+		<div class="bjActs" id="pkActs"></div>
+	</footer>
+</section>
+
+<div class="nmb" id="nmb" hidden><span>NO MORE BETS</span></div>
+<div class="wheelOverlay" id="wheelOv" hidden>
+	<div class="wheelBox"><svg id="wheel" xmlns="http://www.w3.org/2000/svg"></svg><div class="wheelResult" id="wheelResult"></div><div class="myWin" id="myWin"></div></div>
+</div>
+<div class="sheet" id="lbSheet" hidden>
+	<div class="sheetBox"><h2>Leaderboard <small class="muted" id="lbRound" style="font: 500 14px system-ui"></small></h2><div id="lbList"></div><button class="btn" id="bLbClose" style="width: 100%; margin-top: 14px">Close</button></div>
+</div>
+<div class="wheelOverlay" id="overOv" hidden><div class="overCard" id="overCard"></div></div>
+<div class="toast" id="toast"></div>
+<div class="conn" id="conn" hidden>Reconnecting…</div>
+
+<script type="module">
+	import { createBoard, createWheel, connect, api, describe, colorOf, lbl, money, esc, chipVars, chipLabel, BET, ranked, medalFor, ordinal, clockTime, timeLeft } from '/board.js';
+	import { unlockAudio, isSoundOn, setSound, sfx, confetti } from '/fx.js';
+	import { cardHTML, valueText, pointsOf, RANKS, OUTCOME, pokerHand, dealerQualifies, playByTheBook, PK_OUTCOME } from '/cards.js';
+
+	// The phone only ever sends "this chip on this spot" - the server checks it's your turn and your money.
+	const $ = (s) => document.querySelector(s);
+	const board = createBoard($('#board'), { portrait: true });
+	const drawWheel = createWheel($('#wheel'));
+	let S = null, prevS = null, removeMode = false, denom = Number(localStorage.getItem('rn.denom')) || 5;
+	const m$ = (v) => money(S.settings.currency, v);
+	// the poker Play money my Ante keeps back until I decide: the server won't let roulette or blackjack spend it
+	function pkHeld() {
+		const k = S.pk, id = S.me.id;
+		if (k.phase === 'betting') return (k.bets[id] && k.bets[id].ante) || 0;
+		const s = k.phase === 'deciding' && k.seats && k.seats[id];
+		return s && s.decision == null ? s.ante : 0;
+	}
+	const freeBal = () => S.me.balance - pkHeld();
+	const notEnough = () => `Not enough left: ${m$(freeBal())}${pkHeld() > 0 ? ` (${m$(pkHeld())} is kept back to Play your poker hand)` : ''}`;
+	const live = connect('play', (s) => {
+		prevS = S;
+		S = s;
+		render();
+		sounds();
+	}, (ok) => ($('#conn').hidden = ok));
+
+	// ---------------------------------------------------------------- sound (a phone plays only its own sounds)
+	addEventListener('pointerdown', () => isSoundOn() && unlockAudio(), { passive: true });
+	const sndButton = () => ($('#bSnd').textContent = isSoundOn() ? '🔊' : '🔇');
+	$('#bSnd').addEventListener('click', () => {
+		setSound(!isSoundOn());
+		sndButton();
+	});
+	sndButton();
+	/** what my chips win on a number, and what I had down */
+	function myResult(n) {
+		let win = 0, staked = 0, straight = false;
+		for (const [betId, st] of Object.entries(S.round.bets)) {
+			const amt = st[S.me.id];
+			if (!amt) continue;
+			staked += amt;
+			if (BET[betId].nums.includes(n)) {
+				win += amt * BET[betId].odds;
+				if (BET[betId].type === 'straight') straight = true;
+			}
+		}
+		return { win, staked, big: straight || win >= Math.max(200, staked * 10) };
+	}
+	function cheer(n) {
+		const x = myResult(n);
+		if (x.win > 0) {
+			x.big ? sfx.bigWin() : sfx.win();
+			confetti({ count: x.big ? 220 : 120 });
+			navigator.vibrate?.([60, 40, 120]);
+		} else if (x.staked) sfx.lose();
+		return x;
+	}
+	function sounds() {
+		if (!prevS || !S.me?.id) return;
+		const r = S.round, pr = prevS.round, b = S.bj, pb = prevS.bj;
+		// blackjack: the clock ran out on my hands
+		const mySeat = b.seats && b.seats[S.me.id];
+		if (mySeat && mySeat.timedOut && !(pb.seats && pb.seats[S.me.id] && pb.seats[S.me.id].timedOut) && b.no === pb.no) toast('⏰ Time ran out — your open hands stood', 'bad');
+		// blackjack: cards dealt, and my hand's result
+		const dealt = (x) => (x.seats ? Object.values(x.seats).reduce((t, st) => t + st.hands.reduce((u, h) => u + h.cards.length, 0), 0) : 0);
+		if (game === 'bj' && b.no === pb.no && dealt(b) > dealt(pb)) sfx.card();
+		const res = b.results && b.results[S.me.id];
+		if (b.phase === 'result' && pb.phase !== 'result' && res) {
+			const blackjack = b.seats[S.me.id].hands.some((h) => h.outcome === 'blackjack');
+			if (res.net > 0) {
+				blackjack ? sfx.bigWin() : sfx.win();
+				confetti({ count: blackjack ? 200 : 100 });
+				navigator.vibrate?.([60, 40, 120]);
+			} else if (res.net < 0) sfx.lose();
+			if (game !== 'bj') toast(`Blackjack: ${res.net > 0 ? `you won ${m$(res.net)}!` : res.net === 0 ? 'push — your bet is back' : 'the dealer won this one'}`);
+		}
+		// poker: the cards, my result
+		const k = S.pk, pk0 = prevS.pk, pres = k.results && k.results[S.me.id];
+		if (game === 'pk' && k.no === pk0.no && k.phase === 'deciding' && pk0.phase === 'betting' && k.seats && k.seats[S.me.id]) for (let i = 0; i < 3; i++) setTimeout(() => sfx.card(), i * 180);
+		if (k.phase === 'result' && pk0.phase !== 'result' && pres) {
+			if (pres.net > 0) {
+				pres.bonus || pres.pairPays >= 4 ? sfx.bigWin() : sfx.win();
+				confetti({ count: pres.pairPays >= 30 || pres.bonus >= 4 ? 260 : 100 });
+				navigator.vibrate?.([60, 40, 120]);
+			} else if (pres.net < 0) sfx.lose();
+			if (game !== 'pk') toast(`Poker: ${pres.net > 0 ? `you won ${m$(pres.net)}!` : pres.net === 0 ? 'your bets are back' : `−${m$(-pres.net)}`}`);
+		}
+		// a roulette result while this phone shows a card game
+		if (game !== 'roulette' && r.phase === 'result' && pr.phase !== 'result' && r.payouts?.[S.me.id]) {
+			const x = r.payouts[S.me.id];
+			toast(`Roulette: ${lbl(r.result)} — ${x.win > 0 ? `you won ${m$(x.win)}!` : 'no win this time'}`);
+		}
+		if (r.phase === 'closed' && pr.phase !== 'closed') sfx.bell();
+		if (r.phase === 'result' && pr.phase !== 'result' && !r.spin) cheer(r.result); // a real wheel: no ball to wait for
+		if (S.game.ended && !prevS.game.ended) freshEnd = S.game.endedAt; // shown (with a fanfare) once the wheel has gone
+	}
+	let freshEnd = null;
+
+	// ---------------------------------------------------------------- the leaderboard and the end of a round
+	function standings() {
+		return ranked(S.game.ended && S.game.standings ? S.game.standings.map((s) => ({ ...s, onTable: 0 })) : S.players);
+	}
+	function fillBoard() {
+		const list = standings();
+		$('#lbRound').textContent = `Round ${S.game.no}${S.game.ended ? ' · final' : ''}`;
+		$('#lbList').innerHTML = list
+			.map((p) => {
+				const medal = medalFor(p, list) || ordinal(p.rank);
+				return `<div class="lbItem${p.id === S.me.id ? ' me' : ''}" style="${chipVars(p.color)}"><span class="rk">${medal}</span><span class="chipdot sm"></span><span class="nm">${esc(p.name)}${p.streak >= 2 ? ` <span class="streak">🔥${p.streak}</span>` : ''}</span><span class="tot">${m$(p.total)}</span></div>`;
+			})
+			.join('');
+	}
+	$('#bRank').addEventListener('click', () => {
+		fillBoard();
+		$('#lbSheet').hidden = false;
+	});
+	$('#bLbClose').addEventListener('click', () => ($('#lbSheet').hidden = true));
+	$('#lbSheet').addEventListener('click', (e) => e.target === $('#lbSheet') && ($('#lbSheet').hidden = true));
+	let overSeen = null;
+	function roundOver(fresh) {
+		const g = S.game, st = g.standings || [], top = st[0]?.balance ?? 0;
+		if (overSeen === g.endedAt) return;
+		overSeen = g.endedAt;
+		const winners = st.filter((s) => s.balance === top && top > 0), meIdx = st.findIndex((s) => s.id === S.me.id);
+		const iWon = winners.some((w) => w.id === S.me.id), mine = st[meIdx];
+		$('#overCard').innerHTML = iWon
+			? `<div class="label">Round ${g.no} is over</div><h2>🏆 YOU WIN THE ROUND!</h2><p>${m$(top)} — go and claim your prize!</p><button class="btn primary" id="bOverOk">Yes!</button>`
+			: `<div class="label">Round ${g.no} is over</div><h2>🏆 ${esc(winners.map((w) => w.name).join(' & ') || 'Nobody')} ${winners.length > 1 ? 'win' : 'wins'}!</h2>
+				<p>${mine ? `You finished <b>${ordinal(meIdx + 1)}</b> of ${st.length} with <b>${m$(mine.balance)}</b>` : ''}</p>
+				<p class="muted">A new round starts soon</p><button class="btn" id="bOverOk">OK</button>`;
+		$('#overOv').hidden = false;
+		$('#bOverOk').addEventListener('click', () => ($('#overOv').hidden = true));
+		if (fresh && iWon) {
+			sfx.fanfare();
+			confetti({ count: 300, duration: 5000 });
+		}
+	}
+
+	let toastT;
+	function toast(msg, kind) {
+		const t = $('#toast');
+		t.innerHTML = msg;
+		t.className = 'toast show' + (kind ? ' ' + kind : '');
+		clearTimeout(toastT);
+		toastT = setTimeout(() => (t.className = 'toast'), 2200);
+	}
+	const oops = (e) => toast(esc(e.message), 'bad');
+
+	// ---------------------------------------------------------------- joining
+	async function join() {
+		$('#joinErr').textContent = '';
+		const code = $('#code').value.trim();
+		if (!code) return $('#code').focus();
+		$('#bJoin').disabled = true;
+		try {
+			await api('/api/join', { code });
+			live.reconnect(); // the stream again, now with this phone's new cookie
+		} catch (e) {
+			$('#joinErr').textContent = e.message;
+		} finally {
+			$('#bJoin').disabled = false;
+		}
+	}
+	$('#bJoin').addEventListener('click', join);
+	$('#code').addEventListener('keydown', (e) => e.key === 'Enter' && join());
+
+	// ---------------------------------------------------------------- which game this phone shows
+	let game = ['bj', 'pk'].includes(localStorage.getItem('rn.game')) ? localStorage.getItem('rn.game') : 'roulette';
+	document.querySelectorAll('#gameTabs button').forEach((b) =>
+		b.addEventListener('click', () => {
+			game = b.dataset.game;
+			localStorage.setItem('rn.game', game);
+			setRemove(false);
+			render();
+		})
+	);
+
+	// ---------------------------------------------------------------- blackjack
+	// The phone asks "hit", "stand"…; the server deals the cards and checks it's your hand and your turn.
+	const seenCards = new Map(); // which cards are already on the screen (the new ones are dealt in)
+	function cardsOf(key, cards) {
+		const seen = seenCards.get(key) || 0;
+		seenCards.set(key, cards.length);
+		if (seenCards.size > 300) seenCards.clear();
+		return cards.map((c, i) => cardHTML(c, i >= seen ? 'new' : '')).join('');
+	}
+	/** the dealer's cards as far as they've been turned over (one by one, on the server's clock) */
+	function dealerShown(b, now) {
+		const d = b.dealer;
+		if (!d) return [];
+		if (!d.revealed || now < b.dealerAt) return [d.cards[0], null];
+		return d.cards.slice(0, Math.min(d.cards.length, 2 + Math.max(0, Math.floor((now - b.dealerAt) / b.step))));
+	}
+	function valBadge(cards, natural) {
+		const t = valueText(cards, natural);
+		return `<span class="bjVal${/^Bust/.test(t) ? ' bust' : t === 'Blackjack' ? ' bj' : ''}">${t}</span>`;
+	}
+	function renderBj() {
+		const b = S.bj, me = S.me, now = live.clock(), seat = b.seats && b.seats[me.id], g = S.game;
+		const dc = dealerShown(b, now), hidden = dc[1] === null, resolved = b.phase === 'result';
+		$('#bjDealer').innerHTML = b.dealer ? cardsOf(b.no + ':d', dc) : '';
+		$('#bjDealerVal').innerHTML = b.dealer ? (hidden ? `<span class="bjVal">shows ${RANKS[dc[0] % 13]}</span>` : valBadge(dc)) : '<span class="muted">The dealer is waiting for bets</span>';
+		const active = seat && b.phase === 'playing' ? seat.hands.findIndex((h) => !h.done) : -1;
+		if (seat)
+			$('#bjHands').innerHTML = seat.hands
+				.map(
+					(h, i) =>
+						`<div class="bjHand${i === active ? ' active' : ''}${seat.hands.length > 2 ? ' small' : ''}"><div class="hand">${cardsOf(b.no + ':' + i, h.cards)}</div>` +
+						`<div class="meta">${valBadge(h.cards, h.natural)} · ${m$(h.bet)}${h.doubled ? ' doubled' : ''}${h.outcome ? ` <span class="bjOut ${h.outcome}">${OUTCOME[h.outcome]}</span>` : ''}</div></div>`
+				)
+				.join('');
+		else if (b.phase === 'betting') {
+			const mine = b.bets[me.id] || 0;
+			$('#bjHands').innerHTML = `<div class="bjSpot">${mine ? m$(mine) : '<small>Tap a chip<br>to bet</small>'}</div>`;
+		} else $('#bjHands').innerHTML = '<div class="muted" style="margin: 18px 0">You\'re not in this hand — bet on the next one</div>';
+
+		// what's happening, in the banner and on the felt
+		const el = $('#banner'), res = b.results && b.results[me.id], dv = valueText(dc);
+		el.className = '';
+		let text, msg = '';
+		if (g.ended) text = '🏆 Round over — prize time!';
+		else if (b.phase === 'betting') text = b.closed ? 'Time\'s up — no more hands' : b.closesAt ? 'Cards in' : 'Blackjack · place your bet (the countdown starts with the first bet)';
+		else if (b.phase === 'insurance') {
+			const asking = seat && seat.insurance == null;
+			text = asking ? 'Insurance? The dealer shows an Ace' : 'Waiting for insurance…';
+			if (asking) msg = `Insurance costs ${m$(seat.hands[0].bet / 2)} and pays 2 to 1 if the dealer has blackjack`;
+		} else if (b.phase === 'playing') text = active >= 0 ? (seat.hands.length > 1 ? `Your turn · hand ${active + 1}` : 'Your turn') : seat ? 'Waiting for the others…' : 'A hand is being played';
+		else if (b.phase === 'dealer') text = 'The dealer plays…';
+		else if (res) {
+			text = res.net > 0 ? `You win ${m$(res.net)}!` : res.net === 0 ? 'Push — your bet is back' : `The dealer wins · −${m$(-res.net)}`;
+			if (res.net > 0) el.className = 'won';
+		} else text = 'Hand over · the next one starts soon';
+		if (resolved) msg = dv === 'Blackjack' ? 'The dealer has blackjack' : /^Bust/.test(dv) ? 'The dealer busts!' : `The dealer has ${dv.replace('soft ', '')}`;
+		$('#bText').textContent = text;
+		$('#bjMsg').textContent = msg;
+
+		// the others at the table
+		const others = Object.entries(b.seats || {})
+			.filter(([pid]) => pid !== me.id)
+			.map(([pid, st]) => {
+				const p = S.players.find((x) => x.id === pid);
+				const what = resolved ? st.hands.map((x) => OUTCOME[x.outcome]).join(' / ') : st.hands.map((x) => valueText(x.cards, x.natural)).join(' / ');
+				return `<b>${esc(p ? p.name : '?')}</b> ${what}`;
+			});
+		const betting = b.phase === 'betting' ? Object.keys(b.bets).filter((pid) => pid !== me.id).map((pid) => esc((S.players.find((x) => x.id === pid) || {}).name || '?')) : [];
+		$('#bjOthers').innerHTML = others.length ? 'At the table: ' + others.join(' · ') : betting.length ? `Betting this hand: <b>${betting.join(', ')}</b>` : '';
+
+		// the buttons
+		const canBet = b.phase === 'betting' && !b.closed && !g.ended, acts = $('#bjActs');
+		const btn = (a, label, on) => `<button class="btn${a === 'hit' || a === 'ins-yes' ? ' primary' : ''}" data-a="${a}"${on ? '' : ' disabled'}>${label}</button>`;
+		$('#bjDenoms').hidden = !canBet;
+		if (canBet) $('#bjDenoms').innerHTML = S.settings.denoms.map((v) => `<button class="denom" data-v="${v}" style="${chipVars(me.color)}">${chipLabel(v)}</button>`).join('');
+		let html = '', cls = 'bjActs', line = '';
+		if (canBet) {
+			cls += ' three';
+			html = btn('undo', '↶ Undo', me.bj && me.bj.canUndo) + btn('repeat', '⟳ Repeat', me.bj && me.bj.canRepeat && !b.bets[me.id]) + btn('clear', 'Clear', !!b.bets[me.id]);
+			line = b.bets[me.id] ? `Your bet: <b>${m$(b.bets[me.id])}</b> · tap a chip to add more` : 'Tap a chip to bet';
+		} else if (b.phase === 'insurance' && seat && seat.insurance == null) {
+			cls += ' two';
+			const cost = seat.hands[0].bet / 2;
+			html = btn('ins-yes', `Insurance ${m$(cost)}`, freeBal() >= cost - 1e-9) + btn('ins-no', 'No thanks', true);
+		} else if (active >= 0) {
+			const h = seat.hands[active], pair = h.cards.length === 2 && pointsOf(h.cards[0]) === pointsOf(h.cards[1]);
+			html = btn('hit', 'Hit', !h.splitAces) + btn('stand', 'Stand', true) + btn('double', 'Double', h.cards.length === 2 && !h.splitAces && freeBal() >= h.bet - 1e-9) + btn('split', 'Split', pair && !h.splitAces && seat.hands.length < 4 && freeBal() >= h.bet - 1e-9);
+		} else if (seat && b.phase === 'insurance') line = seat.insurance > 0 ? `Insured for ${m$(seat.insurance)}` : 'No insurance';
+		acts.className = cls;
+		acts.innerHTML = html;
+		$('#bjLine').innerHTML = line;
+	}
+	$('#bjDenoms').addEventListener('click', (e) => {
+		const b = e.target.closest('[data-v]');
+		if (!b) return;
+		const v = Number(b.dataset.v);
+		if (v > freeBal() + 1e-9) return toast(notEnough(), 'bad');
+		api('/api/play/bj/bet', { amount: v }).then(() => sfx.chip()).catch(oops);
+	});
+	$('#bjActs').addEventListener('click', (e) => {
+		const b = e.target.closest('[data-a]');
+		if (!b || b.disabled) return;
+		const a = b.dataset.a, seat = S.bj.seats && S.bj.seats[S.me.id];
+		const hand = seat ? seat.hands.findIndex((h) => !h.done) : null;
+		navigator.vibrate?.(12);
+		if (a === 'ins-yes' || a === 'ins-no') return api('/api/play/bj/insurance', { take: a === 'ins-yes' }).catch(oops);
+		if (a === 'undo' || a === 'clear' || a === 'repeat') return api('/api/play/bj/' + a).catch(oops);
+		api('/api/play/bj/' + a, { hand }).catch(oops);
+	});
+
+
+	// ---------------------------------------------------------------- Three Card Poker
+	let pkSpot = 'ante'; // where the chips go while betting
+	function pkDealerShown(k, now) {
+		if (!k.dealer) return [];
+		if (k.phase !== 'reveal' && k.phase !== 'result') return [null, null, null];
+		if (k.phase === 'result') return k.dealer.cards;
+		const n = now < k.revealAt ? 0 : Math.min(3, 1 + Math.floor((now - k.revealAt) / k.step));
+		return k.dealer.cards.map((c, i) => (i < n ? c : null));
+	}
+	function renderPk() {
+		const k = S.pk, me = S.me, now = live.clock(), seat = k.seats && k.seats[me.id], g = S.game, res = k.results && k.results[me.id];
+		const dc = pkDealerShown(k, now), allShown = dc.length === 3 && dc.every((c) => c != null);
+		$('#pkDealer').innerHTML = k.dealer ? cardsOf('pk' + k.no + ':d', dc) : '';
+		const dh = allShown ? pokerHand(dc) : null;
+		$('#pkDealerVal').innerHTML = dh ? `<span class="bjVal${dealerQualifies(dh) ? '' : ' bust'}">${dh.name}${dealerQualifies(dh) ? '' : ' · doesn\'t qualify'}</span>` : k.dealer ? '<span class="muted">needs Queen high to play</span>' : '<span class="muted">The dealer is waiting for bets</span>';
+		const mh = seat ? pokerHand(seat.cards) : null;
+		$('#pkMine').innerHTML = seat ? cardsOf('pk' + k.no + ':me', seat.cards) : '';
+		$('#pkMineVal').innerHTML = mh ? `<span class="bjVal${mh.cat >= 3 ? ' bj' : ''}">${mh.name}</span>` : '';
+		// the bet spots: Ante, Pair Plus (and Play once it's down)
+		const betting = k.phase === 'betting' && !k.closed && !g.ended, b = seat || k.bets[me.id] || { ante: 0, pair: 0, play: 0 };
+		const spot = (id, label, amt, cls) => `<div class="pkSpot${cls}" data-spot="${id}"><small>${label}</small><b>${amt ? m$(amt) : '—'}</b></div>`;
+		const outCls = (won, lost) => (res ? (won ? ' won' : lost ? ' lost' : '') : '');
+		let spots = spot('ante', 'Ante', b.ante, betting && pkSpot === 'ante' ? ' on' : outCls(res && ['win', 'noqualify'].includes(res.outcome), res && ['lose', 'fold'].includes(res.outcome)));
+		spots += spot('pair', 'Pair Plus', b.pair, betting && pkSpot === 'pair' ? ' on' : outCls(res && res.pairPays > 0, res && res.pairLost));
+		if (seat && seat.play > 0) spots += spot('play', 'Play', seat.play, outCls(res && res.outcome === 'win', res && res.outcome === 'lose'));
+		$('#pkSpots').innerHTML = !seat && !betting && k.phase !== 'betting' ? '<div class="muted" style="margin: 14px 0">You\'re not in this hand — bet on the next one</div>' : spots;
+
+		// what's happening
+		const el = $('#banner');
+		el.className = '';
+		let text, msg = '';
+		if (g.ended) text = '🏆 Round over — prize time!';
+		else if (k.phase === 'betting') text = k.closed ? 'Time\'s up — no more hands' : k.closesAt ? 'Cards in' : 'Poker · tap Ante or Pair Plus, then a chip';
+		else if (k.phase === 'deciding') {
+			const deciding = seat && seat.decision == null;
+			text = deciding ? 'Play or fold?' : seat ? 'Waiting for the others…' : 'A hand is being played';
+			if (seat && seat.decision === 'play') msg = 'You\'re playing';
+			else if (seat && seat.decision === 'fold') msg = 'You folded';
+			else if (seat && seat.decision === 'none') msg = 'Pair Plus only — no decision needed';
+		} else if (k.phase === 'reveal') text = 'The dealer turns over…';
+		else if (res) {
+			text = res.net > 0 ? `You win ${m$(res.net)}!` : res.net === 0 ? 'Even — your bets are back' : `−${m$(-res.net)} this hand`;
+			if (res.net > 0) el.className = 'won';
+			const bits = [];
+			if (res.outcome === 'noqualify') bits.push('The dealer doesn\'t qualify — your Ante wins');
+			else if (res.outcome === 'win') bits.push('You beat the dealer!');
+			else if (res.outcome === 'lose') bits.push('The dealer wins');
+			else if (res.outcome === 'push') bits.push('A tie — your Ante and Play are back');
+			else if (res.outcome === 'fold') bits.push('Folded');
+			if (res.bonus) bits.push(`Ante bonus ${res.bonus} to 1!`);
+			if (res.pairPays) bits.push(`Pair Plus ${res.pairPays} to 1!`);
+			msg = bits.join(' · ');
+		} else text = 'Hand over · the next one starts soon';
+		$('#bText').textContent = text;
+		$('#pkMsg').textContent = msg;
+
+		// the others at the table
+		const others = Object.keys(k.seats || {})
+			.filter((pid) => pid !== me.id)
+			.map((pid) => {
+				const p = S.players.find((x) => x.id === pid), st = k.seats[pid], r = k.results && k.results[pid];
+				const what = r ? (r.net > 0 ? '+' + m$(r.net) : r.net < 0 ? '−' + m$(-r.net) : 'even') : st.decision === 'play' ? 'plays' : st.decision === 'fold' ? 'folds' : st.decision === 'none' ? 'Pair Plus' : '…';
+				return `<b>${esc(p ? p.name : '?')}</b> ${what}`;
+			});
+		const bettors = k.phase === 'betting' ? Object.keys(k.bets).filter((pid) => pid !== me.id).map((pid) => esc((S.players.find((x) => x.id === pid) || {}).name || '?')) : [];
+		$('#pkOthers').innerHTML = others.length ? 'At the table: ' + others.join(' · ') : bettors.length ? `Betting this hand: <b>${bettors.join(', ')}</b>` : '';
+
+		// the buttons
+		const acts = $('#pkActs'), btn = (a, label, on, primary) => `<button class="btn${primary ? ' primary' : ''}" data-a="${a}"${on ? '' : ' disabled'}>${label}</button>`;
+		$('#pkDenoms').hidden = !betting;
+		if (betting) $('#pkDenoms').innerHTML = S.settings.denoms.map((v) => `<button class="denom" data-v="${v}" style="${chipVars(me.color)}">${chipLabel(v)}</button>`).join('');
+		let html = '', cls = 'bjActs', line = '';
+		if (betting) {
+			cls += ' three';
+			const mine = k.bets[me.id];
+			html = btn('undo', '↶ Undo', me.pk && me.pk.canUndo) + btn('repeat', '⟳ Repeat', me.pk && me.pk.canRepeat && !mine) + btn('clear', 'Clear', !!mine);
+			line = `Chips go on <b>${pkSpot === 'ante' ? 'Ante' : 'Pair Plus'}</b> · tap a circle to switch${mine && mine.ante > 0 ? ` · ${m$(mine.ante)} kept back to Play` : ''}`;
+		} else if (k.phase === 'deciding' && seat && seat.decision == null) {
+			cls += ' two';
+			html = btn('fold', 'Fold', true) + btn('play', `Play ${m$(seat.ante)}`, me.balance >= seat.ante - 1e-9, true);
+			line = `${playByTheBook(mh) ? 'The usual play: Play (Queen-6-4 or better)' : 'The usual play: Fold (below Queen-6-4)'} · time up = played that way`;
+		}
+		acts.className = cls;
+		acts.innerHTML = html;
+		$('#pkLine').innerHTML = line;
+	}
+	$('#pkSpots').addEventListener('click', (e) => {
+		const s = e.target.closest('[data-spot]');
+		if (!s || s.dataset.spot === 'play' || S.pk.phase !== 'betting') return;
+		pkSpot = s.dataset.spot;
+		renderPk();
+	});
+	$('#pkDenoms').addEventListener('click', (e) => {
+		const b = e.target.closest('[data-v]');
+		if (!b) return;
+		const v = Number(b.dataset.v);
+		if (v > S.me.balance + 1e-9) return toast(`Not enough left: ${m$(S.me.balance)}`, 'bad');
+		const held = pkHeld() + (pkSpot === 'ante' ? v : 0);
+		if (v + held > S.me.balance + 1e-9) return toast(`You need ${m$(held)} left over to Play — that chip would leave ${m$(S.me.balance - v)}`, 'bad');
+		api('/api/play/pk/bet', { spot: pkSpot, amount: v }).then(() => sfx.chip()).catch(oops);
+	});
+	$('#pkActs').addEventListener('click', (e) => {
+		const b = e.target.closest('[data-a]');
+		if (!b || b.disabled) return;
+		navigator.vibrate?.(12);
+		api('/api/play/pk/' + b.dataset.a).catch(oops);
+	});
+
+	// ---------------------------------------------------------------- betting
+	$('#board').addEventListener('click', (e) => {
+		if (!S?.me?.id) return;
+		if (S.game.ended) return toast('The round is over — wait for the next one', 'bad');
+		if (S.game.closing) return toast('Time\'s up — no more bets', 'bad');
+		if (S.round.phase !== 'betting') return toast('No more bets', 'bad');
+		const id = board.hitBet(board.toBoard(e));
+		if (!id) return;
+		board.flash(id);
+		navigator.vibrate?.(12);
+		if (removeMode) {
+			api('/api/play/remove', { bet: id })
+				.then(() => ($('#lastAct').innerHTML = `Took back <b>${esc(BET[id].name)}</b>`))
+				.catch(oops);
+			return;
+		}
+		if (denom > freeBal() + 1e-9) return toast(notEnough(), 'bad');
+		api('/api/play/bet', { bet: id, amount: denom })
+			.then(() => {
+				sfx.chip();
+				$('#lastAct').innerHTML = `<b>${esc(BET[id].name)}</b> +${m$(denom)} · pays ${BET[id].odds} to 1`;
+			})
+			.catch(oops);
+	});
+	$('#denoms').addEventListener('click', (e) => {
+		const b = e.target.closest('[data-v]');
+		if (!b) return;
+		denom = Number(b.dataset.v);
+		localStorage.setItem('rn.denom', String(denom));
+		setRemove(false);
+		render();
+	});
+	function setRemove(on) {
+		removeMode = on;
+		$('#bRemove').classList.toggle('on', on);
+		$('#lastAct').innerHTML = on ? 'Tap a chip to take it back' : '';
+	}
+	$('#bRemove').addEventListener('click', () => setRemove(!removeMode));
+	$('#bUndo').addEventListener('click', () => api('/api/play/undo').catch(oops));
+	$('#bClear').addEventListener('click', () => api('/api/play/clear').then(() => setRemove(false)).catch(oops));
+	$('#bRepeat').addEventListener('click', () => api('/api/play/repeat').then(() => ($('#lastAct').textContent = 'Same bets as last round')).catch(oops));
+
+	// ---------------------------------------------------------------- drawing
+	function myStake() {
+		let t = 0;
+		for (const st of Object.values(S.round.bets)) t += st[S.me.id] || 0;
+		return t;
+	}
+	function render() {
+		const me = S.me;
+		if (!me?.id) {
+			$('#gameView').hidden = true;
+			$('#joinView').hidden = false;
+			$('#signedOut').hidden = !me?.signedOut;
+			return;
+		}
+		$('#joinView').hidden = true;
+		$('#gameView').hidden = false;
+		const g = S.game, r = S.round, betting = r.phase === 'betting' && !g.ended && !g.closing, marker = r.phase === 'result' ? r.result : null;
+		const mine = standings().find((p) => p.id === me.id);
+		$('#myRank').textContent = mine?.rank ? ordinal(mine.rank) : '–';
+		if (!$('#lbSheet').hidden) fillBoard();
+		if (!g.ended) $('#overOv').hidden = true;
+		$('#myChip').setAttribute('style', chipVars(me.color));
+		$('#myName').textContent = me.name;
+		$('#myBal').textContent = m$(me.balance);
+		// what my last spin or hand won or lost
+		const last = me.last, lastEl = $('#myLast');
+		lastEl.className = last ? (last.net > 0 ? 'up' : last.net < 0 ? 'down' : '') : '';
+		lastEl.textContent = last ? `${last.net > 0 ? '+' + m$(last.net) : last.net < 0 ? '−' + m$(-last.net) : 'even'} last ${last.game === 'roulette' ? 'spin' : 'hand'}` : '';
+		const stake = r.phase === 'result' ? 0 : myStake(); // paid out: the chips are back in the balance
+		const isBj = game === 'bj', isPk = game === 'pk', onTable = (S.players.find((p) => p.id === me.id) || {}).onTable || 0; // all the games
+		$('#myTable').textContent = onTable ? `${m$(onTable)} on the table` : isBj ? `Blackjack hand ${S.bj.no}` : isPk ? `Poker hand ${S.pk.no}` : `Spin ${r.no}`;
+		document.querySelectorAll('#gameTabs button').forEach((b) => b.classList.toggle('on', b.dataset.game === game));
+		$('#rlMain').hidden = $('#bar').hidden = isBj || isPk;
+		$('#bjMain').hidden = $('#bjBar').hidden = !isBj;
+		$('#pkMain').hidden = $('#pkBar').hidden = !isPk;
+
+		board.renderWin(marker);
+		board.renderChips(r.bets, S.players, { marker, only: me.id });
+
+		const d = S.settings.denoms;
+		if (!d.includes(denom)) denom = d.reduce((best, v) => (Math.abs(v - denom) < Math.abs(best - denom) ? v : best), d[0]);
+		$('#denoms').innerHTML = d.map((v) => `<button class="denom${v === denom ? ' on' : ''}" data-v="${v}" style="${chipVars(me.color)}">${chipLabel(v)}</button>`).join('');
+		$('#bUndo').disabled = !betting || !me.canUndo;
+		$('#bRepeat').disabled = !betting || !me.canRepeat || stake > 0; // once per spin, like the card tables (twice would double the bets)
+		$('#bClear').disabled = !betting || !stake;
+		$('#bRemove').disabled = !betting || !stake;
+		if (removeMode && (!betting || !stake)) setRemove(false);
+		if (!betting) $('#lastAct').innerHTML = ''; // "Split 17/20 +$5" belongs to the betting
+		if (isBj) renderBj();
+		else if (isPk) renderPk();
+		else banner();
+	}
+	function banner() {
+		const r = S.round, el = $('#banner');
+		el.className = '';
+		if (S.game.ended) $('#bText').textContent = '🏆 Round over — prize time!';
+		else if (r.phase === 'betting' && S.game.closing) $('#bText').textContent = 'Time\'s up — no more bets';
+		else if (r.phase === 'betting') $('#bText').textContent = r.closesAt ? 'Bets close in' : S.settings.auto ? 'Place your bets · the countdown starts with the first bet' : 'Place your bets';
+		else if (r.phase === 'closed') {
+			el.className = 'closed';
+			$('#bText').textContent = 'NO MORE BETS';
+		} else if (r.phase === 'spinning') $('#bText').textContent = 'Spinning… watch the wheel';
+		else {
+			const x = r.payouts?.[S.me.id], [big] = describe(r.result);
+			if (x?.win > 0) el.className = 'won';
+			$('#bText').innerHTML = `<b>${lbl(r.result)}</b> ${big.split(' · ')[0]} · ${x ? (x.win > 0 ? `you won ${m$(x.win)}!` : 'no win this time') : 'you sat this one out'}${x?.streak >= 2 ? ` · <span class="streak">🔥 ${x.streak} in a row!</span>` : x?.streakEnded >= 2 ? ' · streak over' : ''}`;
+		}
+	}
+
+	// countdown, "no more bets" and the wheel, every frame on the server's clock
+	let wheelKey = null, shownFor = null, lateJoin = false, dealerSeen = null, hurryBeep = null, pkSeen = null;
+	function tick() {
+		if (S?.me?.id) {
+			const r = S.round, b = S.bj, now = live.clock(), t = $('#bTime');
+			// the countdown in the banner: roulette's betting, or blackjack's betting / insurance / turn
+			const k = S.pk;
+			const until = game === 'bj' ? (b.phase === 'betting' ? b.closesAt : b.phase === 'insurance' ? b.insuranceEndsAt : b.phase === 'playing' ? b.turnEndsAt : null) : game === 'pk' ? (k.phase === 'betting' ? k.closesAt : k.phase === 'deciding' ? k.turnEndsAt : null) : r.phase === 'betting' ? r.closesAt : null;
+			if (until) {
+				const secs = Math.max(0, Math.ceil((until - now) / 1000)), text = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+				if (t.textContent !== text) t.textContent = text;
+				t.classList.toggle('hurry', secs <= (game === 'bj' ? 5 : 10));
+				// blackjack: still my turn in the last 5 seconds? a beep a second (time up = my open hands stand)
+				const mine = game === 'bj' && b.phase === 'playing' && b.seats && b.seats[S.me.id];
+				const myPk = game === 'pk' && k.phase === 'deciding' && k.seats && k.seats[S.me.id];
+				if (((mine && mine.hands.some((h) => !h.done)) || (myPk && myPk.decision == null)) && secs <= 5 && secs > 0 && hurryBeep !== `${until}:${secs}`) {
+					hurryBeep = `${until}:${secs}`;
+					sfx.beep(secs <= 2);
+					navigator.vibrate?.(40);
+				}
+			} else if (t.textContent) t.textContent = '';
+			// poker: the dealer's cards turned over, one by one
+			if (game === 'pk') {
+				const shownPk = k.no + ':' + pkDealerShown(k, now).map((c) => (c == null ? 'x' : c)).join(',');
+				if (shownPk !== pkSeen) {
+					if (pkSeen && pkSeen.split(':')[0] === String(k.no) && /\d/.test(shownPk.split(':')[1])) sfx.card();
+					pkSeen = shownPk;
+					renderPk();
+				}
+			}
+			// the dealer turning cards over, one by one
+			if (game === 'bj') {
+				const shown = b.no + ':' + dealerShown(b, now).map((c) => (c == null ? 'x' : c)).join(',');
+				if (shown !== dealerSeen) {
+					if (dealerSeen && dealerSeen.split(':')[0] === String(b.no) && b.phase !== 'betting') sfx.card();
+					dealerSeen = shown;
+					renderBj();
+				}
+			}
+			$('#nmb').hidden = game !== 'roulette' || !(r.phase === 'closed' && (r.spinAt || now - (r.closedAt || 0) < 3000));
+			const sp = r.spin, show = game === 'roulette' && !!sp && (r.phase === 'spinning' || r.phase === 'result') && now < sp.startedAt + sp.duration + 3500;
+			$('#wheelOv').hidden = !show;
+			if (show) {
+				if (wheelKey !== sp.startedAt) {
+					wheelKey = sp.startedAt;
+					lateJoin = now - sp.startedAt >= sp.duration * 0.75; // opened after the ball had landed: no fanfare
+					$('#wheelResult').innerHTML = $('#myWin').innerHTML = '';
+				}
+				const p = drawWheel(sp, now - sp.startedAt);
+				if (p.landed && shownFor !== sp.startedAt) {
+					shownFor = sp.startedAt;
+					const [b, sm] = describe(sp.result);
+					$('#wheelResult').innerHTML = `<span class="ball ${colorOf(sp.result)}">${lbl(sp.result)}</span><span><b>${b}</b><small>${sm}</small></span>`;
+					const x = lateJoin ? myResult(sp.result) : cheer(sp.result), myWin = $('#myWin');
+					myWin.className = 'myWin' + (x.win > 0 ? '' : ' none');
+					myWin.textContent = x.win > 0 ? `You won ${m$(x.win)}!` : x.staked ? 'No win this time' : '';
+				}
+			}
+			roundLine(now);
+			// the end of the round: once the last spin's wheel has gone
+			if (S.game.ended && overSeen !== S.game.endedAt && $('#wheelOv').hidden) roundOver(freshEnd === S.game.endedAt);
+		}
+		requestAnimationFrame(tick);
+	}
+	/** under the banner: the round's time left, "final spin", "round over" */
+	function roundLine(now) {
+		const g = S.game, el = $('#roundLine'), left = g.endsAt ? g.endsAt - now : null;
+		let text = '', cls = '';
+		if (g.ended) text = '';
+		else if (g.closing) [text, cls] = [game !== 'roulette' ? '🔔 Last hand of the round!' : '🔔 Final spin of the round!', 'hot'];
+		else if (left != null) {
+			const mins = Math.ceil(left / 60000);
+			if (left <= 5 * 60000) [text, cls] = [`⏰ Hurry — ${timeLeft(left)} left to win the round!`, 'hot'];
+			else if (mins <= 15) [text, cls] = [`⏰ Only ${mins} minutes left to win the round!`, 'warm'];
+			else text = `⏰ Round ${g.no} ends at ${clockTime(g.endsAt)} · ${timeLeft(left)} left`;
+		}
+		if (el.textContent !== text) el.textContent = text;
+		el.className = cls;
+		el.hidden = !text;
+	}
+	requestAnimationFrame(tick);
+</script>
+</body>
+</html>

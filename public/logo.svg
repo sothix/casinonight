@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="CasinoNight">
+	<!-- CasinoNight: one colour (currentColor), so it can be gold on the TV or black on white -->
+	<defs>
+		<!-- what's cut out of the eye patch: the dog's eye and her bushy old-dog eyebrow -->
+		<mask id="sbPatchCut" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="600">
+			<rect width="600" height="600" fill="#fff" />
+			<circle cx="252" cy="252" r="15" fill="#000" />
+			<g stroke="#000" stroke-width="6" stroke-linecap="round" fill="none">
+				<path d="M268 221 L253 214" />
+				<path d="M257 218 L240 213" />
+				<path d="M244 219 L228 225" />
+			</g>
+		</mask>
+		<mask id="sbShine" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="600">
+			<rect width="600" height="600" fill="#fff" />
+			<circle cx="256" cy="248" r="3.6" fill="#000" />
+			<circle cx="352" cy="248" r="3.6" fill="#000" />
+			<ellipse cx="292" cy="340" rx="6" ry="3.4" fill="#000" />
+		</mask>
+		<path id="sbTop" d="M95 300 A205 205 0 0 1 505 300" />
+		<path id="sbBottom" d="M68 300 A232 232 0 0 0 532 300" />
+	</defs>
+	<g fill="currentColor" stroke="currentColor">
+		<!-- the chip: a notched edge and an inner ring -->
+		<circle cx="300" cy="300" r="274" fill="none" stroke-width="24" stroke-dasharray="165.2 50" stroke-dashoffset="-14.3" />
+		<circle cx="300" cy="300" r="252" fill="none" stroke-width="4" />
+		<!-- the name -->
+		<text font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="46" letter-spacing="4" stroke="none">
+			<textPath href="#sbTop" startOffset="50%" text-anchor="middle">CASINO</textPath>
+		</text>
+		<text font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="42" letter-spacing="12" stroke="none">
+			<textPath href="#sbBottom" startOffset="50%" text-anchor="middle">NIGHT</textPath>
+		</text>
+		<path d="M85 288 L97 300 L85 312 L73 300 Z" stroke="none" />
+		<path d="M515 288 L527 300 L515 312 L503 300 Z" stroke="none" />
+
+		<!-- the dog, an old Jack Russell -->
+		<g stroke-width="8" stroke-linecap="round" stroke-linejoin="round" transform="translate(30 34) scale(0.9)">
+			<!-- her head -->
+			<path fill="none" d="M300 150 C352 150 398 178 405 232 C411 280 396 318 368 340 C362 372 344 410 300 420 C256 410 238 372 232 340 C204 318 189 280 195 232 C202 178 248 150 300 150 Z" />
+			<!-- button ears, folded forward -->
+			<path stroke="none" d="M338 165 C370 150 418 150 440 170 C446 182 432 222 404 258 C396 262 390 258 388 250 C384 222 366 192 338 165 Z" />
+			<path stroke="none" d="M262 165 C230 150 182 150 160 170 C154 182 168 222 196 258 C204 262 210 258 212 250 C216 222 234 192 262 165 Z" />
+			<!-- the patch over her left eye (her eye and eyebrow cut out of it) -->
+			<path stroke="none" mask="url(#sbPatchCut)" d="M288 160 C262 158 224 168 206 198 C194 224 195 262 205 291 C223 314 264 312 282 290 C294 266 297 228 288 160 Z" />
+			<!-- her eyes -->
+			<g stroke="none" mask="url(#sbShine)">
+				<circle cx="252" cy="252" r="11" />
+				<circle cx="348" cy="252" r="11" />
+				<!-- her nose -->
+				<path d="M276 342 C276 328 324 328 324 342 C324 357 310 367 300 369 C290 367 276 357 276 342 Z" />
+			</g>
+			<!-- the other bushy eyebrow -->
+			<g fill="none" stroke-width="6">
+				<path d="M332 221 L347 214" />
+				<path d="M343 218 L360 213" />
+				<path d="M356 219 L372 225" />
+			</g>
+			<!-- her snout and mouth -->
+			<g fill="none" stroke-width="6">
+				<path d="M276 296 C270 314 264 330 262 346" />
+				<path d="M324 296 C330 314 336 330 338 346" />
+				<path d="M300 369 L300 383" />
+				<path d="M300 383 C292 395 276 397 266 387" />
+				<path d="M300 383 C308 395 324 397 334 387" />
+			</g>
+			<g stroke="none">
+				<circle cx="276" cy="370" r="3" />
+				<circle cx="266" cy="362" r="3" />
+				<circle cx="262" cy="375" r="3" />
+				<circle cx="324" cy="370" r="3" />
+				<circle cx="334" cy="362" r="3" />
+				<circle cx="338" cy="375" r="3" />
+			</g>
+			<!-- her grizzled old-dog beard -->
+			<g fill="none" stroke-width="5">
+				<path d="M290 405 L285 418" />
+				<path d="M300 407 L300 421" />
+				<path d="M310 405 L315 418" />
+			</g>
+			<!-- her neck and the dealer's bow tie -->
+			<g fill="none" stroke-width="6">
+				<path d="M250 392 C256 410 261 422 266 434" />
+				<path d="M350 392 C344 410 339 422 334 434" />
+			</g>
+			<g stroke="none">
+				<path d="M300 451 L258 430 C254 444 254 458 258 472 Z" />
+				<path d="M300 451 L342 430 C346 444 346 458 342 472 Z" />
+				<rect x="289" y="440" width="22" height="22" rx="6" />
+			</g>
+		</g>
+	</g>
+</svg>

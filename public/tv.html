@@ -1,0 +1,1393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<script>
+	// A TV stick's browser (a Fire TV's Silk, for one) lays the page out as a small 960-wide screen and blows it
+	// up 4 times. Ask it for a 1920-wide layout instead, shrunk to fit: it's still drawn sharp, with room for
+	// everything. (Desktop browsers ignore the viewport setting.)
+	(function () {
+		var w = screen.width, small = w > 300 && w < 1400 && (window.devicePixelRatio || 1) >= 1.5, k = Math.round((w / 1920) * 1000) / 1000;
+		window.tvStick = small;
+		document.write('<meta name="viewport" content="' + (small ? 'width=1920, initial-scale=' + k + ', minimum-scale=' + k + ', maximum-scale=' + k : 'width=device-width, initial-scale=1') + '" />');
+	})();
+</script>
+<title>CasinoNight · Table</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230f6b3a'/%3E%3Ccircle cx='32' cy='32' r='18' fill='%23d7262e'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/common.css" />
+<style>
+	html, body { height: 100%; overflow: hidden; user-select: none; }
+	#app { display: flex; flex-direction: column; height: calc(100 * var(--vh)); }
+	header {
+		display: flex;
+		align-items: center;
+		gap: clamp(12px, calc(1.6 * var(--vw)), 30px);
+		padding: 10px 18px;
+		background: linear-gradient(#0f2a1c, #0a1c12);
+		border-bottom: 1px solid var(--edge);
+		min-height: 88px;
+	}
+	#status { display: flex; align-items: center; gap: 14px; flex: none; width: clamp(300px, calc(28 * var(--vw)), 520px); }
+	#status > div:last-child { min-width: 0; }
+	#sBig { font: 600 clamp(17px, calc(1.45 * var(--vw)), 26px)/1.15 Georgia, serif; letter-spacing: 0.02em; }
+	#sSmall { color: var(--muted); font-size: clamp(12px, calc(0.9 * var(--vw)), 15px); margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	#sSmall b { color: var(--gold); }
+	#countdown { flex: none; text-align: center; min-width: 150px; }
+	#cdVal { font: 700 clamp(34px, calc(3.2 * var(--vw)), 56px)/1 Georgia, serif; color: var(--gold); font-variant-numeric: tabular-nums; }
+	#countdown.hurry #cdVal { color: var(--bad); animation: blink 0.5s ease-in-out infinite alternate; }
+	@keyframes blink { to { opacity: 0.45; } }
+	#histWrap { flex: 1; min-width: 0; }
+	#history { display: flex; gap: 6px; align-items: center; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); margin-top: 6px; }
+	#join { flex: none; display: flex; align-items: center; gap: 12px; text-align: right; padding: 6px 14px 6px 6px; border: 1px dashed var(--edge2); border-radius: 14px; }
+	.qrBox { flex: none; background: #fff; border-radius: 8px; overflow: hidden; }
+	.qrBox svg { display: block; width: 100%; height: 100%; }
+	#joinQR, #joinWifiQR { width: 70px; height: 70px; } /* the Wi-Fi one (WIFI_PASSWORD in .env) comes first */
+	/* the big "scan to join" card (admin page switch, or J on this keyboard) */
+	.joinBig {
+		position: absolute;
+		right: 2.5%;
+		top: 50%;
+		transform: translateY(-50%);
+		z-index: 15;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 12px;
+		padding: 18px 22px 16px;
+		background: linear-gradient(#143823, #0b2417);
+		border: 2px solid var(--gold);
+		border-radius: 24px;
+		box-shadow: 0 0 40px rgba(255, 213, 74, 0.25), 0 24px 70px rgba(0, 0, 0, 0.65);
+		animation: joinIn 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+	}
+	@keyframes joinIn { from { opacity: 0; transform: translateY(-50%) scale(0.6); } to { opacity: 1; transform: translateY(-50%) scale(1); } }
+	#joinBigQR { width: min(calc(38 * var(--vh)), calc(24 * var(--vw))); height: min(calc(38 * var(--vh)), calc(24 * var(--vw))); border-radius: 14px; }
+	.jbTitle { font: 800 clamp(22px, calc(2.1 * var(--vw)), 40px) Georgia, serif; color: var(--gold); }
+	.jbAddr { font: 700 clamp(16px, calc(1.35 * var(--vw)), 26px) ui-monospace, Consolas, monospace; }
+	/* the Wi-Fi to join first (admin page → Phones & security): the name only, the host gives out the password */
+	.jbWifi { text-align: center; max-width: min(calc(38 * var(--vh)), calc(24 * var(--vw))); overflow-wrap: anywhere; padding: 6px 18px 8px; border-radius: 12px; background: rgba(255, 213, 74, 0.1); border: 1px solid rgba(255, 213, 74, 0.4); }
+	.jbWifi span { display: block; color: var(--muted); font-weight: 700; font-size: clamp(11px, calc(0.8 * var(--vw)), 15px); letter-spacing: 0.14em; text-transform: uppercase; }
+	.jbWifi b { display: block; color: var(--gold); font: 800 clamp(20px, calc(2 * var(--vw)), 38px)/1.15 Georgia, serif; }
+	.jbSub { color: var(--muted); font-size: clamp(12px, calc(0.85 * var(--vw)), 15px); text-align: center; max-width: min(calc(38 * var(--vh)), calc(24 * var(--vw))); }
+	/* with WIFI_PASSWORD in .env: 1 joins the Wi-Fi, 2 opens the game, side by side */
+	.jbQrs { display: flex; gap: clamp(16px, calc(1.6 * var(--vw)), 30px); align-items: flex-start; }
+	.jbStep { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+	.jbNum { display: none; align-items: center; gap: 8px; font: 800 clamp(15px, calc(1.2 * var(--vw)), 23px) Georgia, serif; color: var(--text); }
+	.jbNum b { display: inline-flex; align-items: center; justify-content: center; width: 1.5em; height: 1.5em; border-radius: 50%; background: var(--gold); color: #10301d; font: 900 0.95em/1 system-ui, sans-serif; }
+	.jbNet { color: var(--gold); font: 800 clamp(17px, calc(1.45 * var(--vw)), 28px)/1.15 Georgia, serif; text-align: center; overflow-wrap: anywhere; }
+	.joinBig.two .jbNum { display: flex; }
+	.joinBig.two #joinBigQR, .joinBig.two #joinBigWifiQR { width: min(calc(30 * var(--vh)), calc(16 * var(--vw))); height: min(calc(30 * var(--vh)), calc(16 * var(--vw))); }
+	.joinBig.two .jbStep { max-width: min(calc(30 * var(--vh)), calc(16 * var(--vw))); }
+	.joinBig.two .jbSub { max-width: min(calc(64 * var(--vh)), calc(34 * var(--vw))); }
+	#join b { display: block; font: 700 clamp(16px, calc(1.3 * var(--vw)), 24px) ui-monospace, Consolas, monospace; color: var(--gold); letter-spacing: 0.02em; margin-top: 2px; }
+	.hbtn { flex: none; font-size: 18px; padding: 10px 12px; min-width: 46px; }
+	.hbtn.off { opacity: 0.45; }
+
+	/* the ticker: time left in the round, who's leading */
+	#ticker { display: flex; align-items: center; gap: 16px; padding: 8px 18px; background: linear-gradient(90deg, #14301f, #0d2418); border-bottom: 1px solid var(--edge); min-height: 46px; }
+	#tkMsg { flex: 1; min-width: 0; font: 600 clamp(15px, calc(1.25 * var(--vw)), 22px) Georgia, serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity 0.4s; }
+	#tkMsg.fade { opacity: 0; }
+	#tkTime { flex: none; font: 700 clamp(15px, calc(1.2 * var(--vw)), 21px) system-ui, sans-serif; color: var(--gold); font-variant-numeric: tabular-nums; }
+	#ticker.warm { background: linear-gradient(90deg, #3a3010, #2a2410); }
+	#ticker.warm #tkMsg { color: var(--gold); }
+	#ticker.hot { background: linear-gradient(90deg, #5a1418, #3a1014); animation: hot 1s steps(2) infinite; }
+	#ticker.hot #tkMsg, #ticker.hot #tkTime { color: #fff; }
+	@keyframes hot { 50% { background: linear-gradient(90deg, #8a1c22, #5a1418); } }
+
+	#boardWrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 8px 14px 4px; position: relative; }
+	#board { width: 100%; height: 100%; }
+
+	/* the leaderboard */
+	#lb {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+		gap: 8px;
+		padding: 10px 14px 14px;
+		max-height: calc(31 * var(--vh));
+		overflow: hidden;
+		align-content: start;
+		background: var(--panel);
+		border-top: 1px solid var(--edge);
+	}
+	.empty { grid-column: 1 / -1; display: grid; place-items: center; color: var(--muted); font-size: 18px; padding: 24px; }
+	.lbRow {
+		display: grid;
+		grid-template-columns: 40px auto 1fr auto;
+		grid-template-areas: 'rk chip nm tot' 'rk chip sub tot';
+		align-items: center;
+		column-gap: 10px;
+		padding: 8px 12px;
+		border-radius: 12px;
+		background: linear-gradient(180deg, #123221, #0e271a);
+		border: 1px solid var(--edge);
+		border-left: 5px solid var(--pc);
+		min-width: 0;
+	}
+	.lbRow .rk { grid-area: rk; font: 700 15px system-ui; color: var(--muted); text-align: center; }
+	.lbRow .medal { font-size: 26px; }
+	.lbRow .chipdot { grid-area: chip; }
+	.lbRow .nm { grid-area: nm; font-weight: 700; font-size: clamp(14px, calc(1.05 * var(--vw)), 19px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 7px; }
+	.lbRow .sub { grid-area: sub; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.lbRow .sub .up { color: var(--gold); font-weight: 700; }
+	.lbRow .sub .down { color: var(--muted); }
+	.lbRow .tot { grid-area: tot; font: 700 clamp(18px, calc(1.5 * var(--vw)), 28px) Georgia, serif; }
+	.lbRow.r1 { background: linear-gradient(180deg, #3a3210, #23240f); border-color: #8a7420; }
+	.lbRow.r1 .tot { color: var(--gold); }
+	.lbRow.won { box-shadow: 0 0 0 2px var(--gold), 0 0 18px rgba(255, 213, 74, 0.35); }
+	#lb.compact .lbRow { padding: 5px 10px; }
+	#lb.compact .lbRow .sub { display: none; }
+	#lb.compact .lbRow { grid-template-areas: 'rk chip nm tot'; }
+	.streak { flex: none; font: 800 0.85em system-ui, sans-serif; color: #ff9a4a; text-shadow: 0 0 10px rgba(255, 120, 40, 0.6); }
+	.streak.hot { animation: flicker 0.9s ease-in-out infinite alternate; }
+	@keyframes flicker { from { transform: scale(1); filter: brightness(1); } to { transform: scale(1.15); filter: brightness(1.4); } }
+	.dot { width: 8px; height: 8px; border-radius: 50%; background: #555; flex: none; }
+	.dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+
+	/* someone won: the fun text */
+	.cele {
+		position: absolute;
+		left: 50%;
+		top: 50%;
+		transform: translate(-50%, -50%);
+		z-index: 20;
+		text-align: center;
+		pointer-events: none;
+		padding: 26px 44px;
+		border-radius: 28px;
+		background: radial-gradient(ellipse at center, rgba(10, 30, 18, 0.92), rgba(10, 30, 18, 0.78));
+		border: 2px solid var(--gold);
+		box-shadow: 0 0 60px rgba(255, 213, 74, 0.35), 0 30px 80px rgba(0, 0, 0, 0.6);
+		animation: celeIn 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+		max-width: 86%;
+	}
+	@keyframes celeIn { from { transform: translate(-50%, -50%) scale(0.3) rotate(-6deg); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+	.ceHype { font: 900 clamp(26px, calc(3.2 * var(--vw)), 60px)/1 Georgia, serif; color: var(--gold); letter-spacing: 0.04em; text-shadow: 0 4px 0 #6b4c00, 0 0 30px rgba(255, 213, 74, 0.6); animation: wobble 0.9s ease-in-out infinite alternate; }
+	@keyframes wobble { from { transform: rotate(-2deg) scale(1); } to { transform: rotate(2deg) scale(1.06); } }
+	.ceTitle { font: 800 clamp(30px, calc(3.8 * var(--vw)), 72px)/1.1 Georgia, serif; margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 16px; }
+	.ceTitle .chipdot { width: 0.8em; height: 0.8em; }
+	.ceSub { font: 600 clamp(16px, calc(1.5 * var(--vw)), 26px) system-ui; color: #fff; margin-top: 10px; }
+	.ceLead { font: 700 clamp(18px, calc(1.7 * var(--vw)), 30px) Georgia, serif; color: var(--gold); margin-top: 12px; }
+	.ceOthers { font-size: clamp(14px, calc(1.15 * var(--vw)), 20px); color: var(--muted); margin-top: 14px; }
+	.ceStreak { font: 800 clamp(18px, calc(1.8 * var(--vw)), 32px) Georgia, serif; color: #ff9a4a; margin-top: 12px; text-shadow: 0 0 18px rgba(255, 120, 40, 0.7); }
+	.ceEnded { font: 600 clamp(14px, calc(1.2 * var(--vw)), 21px) system-ui; color: #9fd0ff; margin-top: 12px; }
+	.cele.big { border-width: 3px; }
+	.cele.big .ceHype { font-size: clamp(34px, calc(4.4 * var(--vw)), 84px); }
+	.cele.quiet { border-color: var(--edge2); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
+	.cele.quiet .ceHype { color: #fff; text-shadow: 0 4px 0 #7a0a12; animation: none; }
+
+	/* the bet feed: "Alex is going big with this one!" */
+	#feed { position: absolute; left: 2.5%; bottom: 5%; z-index: 14; display: flex; flex-direction: column-reverse; gap: 8px; max-width: 46%; pointer-events: none; }
+	.fb {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 9px 18px 9px 10px;
+		border-radius: 999px;
+		background: rgba(7, 22, 14, 0.93);
+		border: 1px solid var(--edge2);
+		border-left: 6px solid var(--pc);
+		font: 600 clamp(14px, calc(1.15 * var(--vw)), 22px) system-ui, sans-serif;
+		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+		animation: fbIn 0.4s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.fb b { color: var(--pc); filter: brightness(1.25); }
+	.fb.big { border-color: var(--gold); color: var(--gold); font-size: clamp(16px, calc(1.4 * var(--vw)), 27px); box-shadow: 0 0 22px rgba(255, 213, 74, 0.35), 0 8px 24px rgba(0, 0, 0, 0.5); }
+	.fb.allin { border-color: var(--bad); background: rgba(70, 10, 16, 0.96); color: #fff; font-size: clamp(17px, calc(1.5 * var(--vw)), 29px); animation: fbIn 0.4s cubic-bezier(0.2, 1.4, 0.4, 1) both, shake 0.5s 0.4s 2; }
+	.fb.hot { border-color: #ff7a2a; color: #ffc08a; box-shadow: 0 0 20px rgba(255, 120, 40, 0.35), 0 8px 24px rgba(0, 0, 0, 0.5); }
+	.fb.out { animation: fbOut 0.6s forwards; }
+	@keyframes fbIn { from { opacity: 0; transform: translateX(-40px) scale(0.8); } to { opacity: 1; transform: none; } }
+	@keyframes fbOut { to { opacity: 0; transform: translateX(-30px); } }
+	@keyframes shake { 25% { transform: translateX(-6px) rotate(-1deg); } 75% { transform: translateX(6px) rotate(1deg); } }
+
+	/* older browsers (Chrome before 84, e.g. LG TVs from 2021) have no gap in flex boxes: margins instead */
+	.nogap header > * + * { margin-left: clamp(12px, calc(1.6 * var(--vw)), 30px); }
+	.nogap #status > * + * { margin-left: 14px; }
+	.nogap #history > * + * { margin-left: 6px; }
+	.nogap #join > * + * { margin-left: 12px; }
+	.nogap #ticker > * + * { margin-left: 16px; }
+	.nogap .lbRow .nm > * + * { margin-left: 7px; }
+	.nogap .ceTitle .chipdot { margin-right: 16px; }
+	.nogap #feed > * + * { margin-bottom: 8px; }
+	.nogap .fb > * + * { margin-left: 10px; }
+	.nogap .joinBig > * + * { margin-top: 12px; }
+	.nogap .jbQrs > * + * { margin-left: 26px; }
+	.nogap .jbStep > * + * { margin-top: 8px; }
+	.nogap .jbNum b { margin-right: 8px; }
+	.nogap .podium > * + * { margin-left: clamp(12px, calc(2 * var(--vw)), 34px); }
+	.nogap .pod > * + * { margin-top: 8px; }
+	.nogap .overAwards > * + * { margin-left: 28px; }
+	.nogap .wheelBox > * + * { margin-top: 14px; }
+	.nogap .wheelResult > * + * { margin-left: 18px; }
+
+	/* ---------- the blackjack table (the TV's game button switches between it and the roulette felt) ---------- */
+	#bjTable, #pkTable { position: absolute; top: 0; right: 0; bottom: 0; left: 0; padding: 0.8% 2% 1.2%; }
+	.bjtFelt { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 1% 2% 0; background: radial-gradient(ellipse at 50% 8%, #1d8049, #105732 58%, #0b4025); border: 3px solid #d4af37; border-radius: 34px 34px 50% 50% / 34px 34px 16% 16%; box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.45), 0 20px 60px rgba(0, 0, 0, 0.5); overflow: hidden; }
+	.bjtLabel { font: 700 calc(1.15 * var(--vw)) system-ui, sans-serif; letter-spacing: 0.16em; color: rgba(255, 255, 255, 0.7); }
+	#tvDealer, #tvPkDealer { font-size: calc(2.1 * var(--vw)); min-height: 3.6em; margin: 0.35em 0 0.3em; }
+	#tvDealerVal .bjVal, .bjtSeat .bjVal { font-size: calc(0.95 * var(--vw)); }
+	#tvBjMsg, #tvPkMsg { font: 900 calc(2.1 * var(--vw))/1.15 Georgia, serif; color: var(--gold); text-shadow: 0 3px 0 #6b4c00, 0 0 24px rgba(255, 213, 74, 0.4); min-height: 1.2em; margin: 0.3em 0 0.4em; }
+	.bjtSeats { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; width: 100%; }
+	.bjtSeat { margin: 0.4% 0.5%; padding: 0.55% 0.8% 0.65%; border-radius: 18px; background: rgba(0, 0, 0, 0.24); border: 2px solid rgba(255, 255, 255, 0.1); border-top: 5px solid var(--pc); min-width: calc(10.5 * var(--vw)); }
+	.bjtSeat.turn { border-color: var(--gold); border-top-color: var(--pc); box-shadow: 0 0 22px rgba(255, 213, 74, 0.3); }
+	.bjtSeat.won { box-shadow: 0 0 0 3px var(--gold), 0 0 30px rgba(255, 213, 74, 0.5); }
+	.bjtName { font: 700 calc(1 * var(--vw)) system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(16 * var(--vw)); margin: 0 auto 0.45em; }
+	.bjtName .chipdot { vertical-align: middle; margin-right: 0.35em; }
+	.bjtHand { display: inline-block; vertical-align: top; margin: 0 0.35em; padding: 0.15em 0.2em; border-radius: 10px; }
+	.bjtHand.cur { background: rgba(255, 213, 74, 0.16); }
+	.bjtHand .hand { font-size: calc(1.45 * var(--vw)); }
+	.bjtSeats.many .bjtHand .hand { font-size: calc(1.05 * var(--vw)); }
+	.bjtSeats.many .bjtSeat { min-width: calc(8 * var(--vw)); }
+	.bjtMeta { margin-top: 0.45em; font: 600 calc(0.85 * var(--vw)) system-ui, sans-serif; color: rgba(255, 255, 255, 0.85); }
+	.bjtMeta .bjOut { font-size: calc(0.8 * var(--vw)); }
+	.bjtBet { font: 700 calc(1.5 * var(--vw)) Georgia, serif; color: #fff; }
+	.bjtNet { font: 800 calc(1.1 * var(--vw)) Georgia, serif; margin-top: 0.3em; }
+	.bjtNet.up { color: var(--gold); }
+	.bjtNet.down { color: rgba(255, 255, 255, 0.55); }
+	#tvPkSeats .bjtHand .hand { font-size: calc(1.25 * var(--vw)); }
+	#tvPkSeats.many .bjtHand .hand { font-size: calc(0.95 * var(--vw)); }
+	#tvPkDealer { font-size: calc(1.9 * var(--vw)); }
+	.pkTags { margin-top: 0.4em; }
+	.pkTag { display: inline-block; font: 800 calc(0.75 * var(--vw)) system-ui, sans-serif; letter-spacing: 0.05em; padding: 0.15em 0.5em; border-radius: 6px; margin: 0.1em 0.15em; background: rgba(0, 0, 0, 0.4); color: #fff; }
+	.pkTag.gold { background: var(--gold); color: #2a1d00; }
+	.pkTag.red { background: #6a161b; color: #ffd6d6; }
+	.bjtSeat.folded { opacity: 0.55; }
+	.gameBtn.on { background: linear-gradient(#f3df6e, #d9ba38); color: #1d1600; border-color: #ffe9a0; }
+	/* the CasinoNight logo printed faintly in the middle of the card tables' felt, the game's name (curved, in
+	   Hobo) under it; the dealer's cards, the messages and the seats go over them */
+	.feltMid { position: absolute; left: 0; right: 0; top: 7%; height: 84%; z-index: 0; pointer-events: none; text-align: center; }
+	.feltMid img { display: block; margin: 0 auto; }
+	.feltLogo { height: 76%; opacity: 0.4; }
+	/* the name in plain faded white (felt-blackjack.png / felt-poker.png are drawn white with no outline; the tan
+	   ones with the dog's dark outline are art/felt-logo/felt-*-tan.png, at opacity 0.62) */
+	.feltName { height: 15%; margin-top: -1.5%; opacity: 0.4; }
+	.bjtFelt > *:not(.feltSide):not(.feltMid) { position: relative; z-index: 1; }
+	/* while bets are open: "Place your bets!" just under the dog's tongue, whatever the screen's shape (her tongue
+	   ends 52% of the way down logo-felt.png: 7% + 84% x 76% x 52% = 40% of the felt; change this with
+	   .feltMid / .feltLogo), and the bets placed so far just under it */
+	.bjtFelt.open #tvBjMsg, .bjtFelt.open #tvPkMsg { position: absolute; left: 0; right: 0; top: 40.5%; margin: 0; }
+	.bjtFelt.open .bjtSeats { position: absolute; left: 2%; right: 2%; top: calc(40.5% + 3.4 * var(--vw)); width: auto; }
+	/* the table's rules, printed faded at the two ends of the felt (either side of the logo) */
+	.feltSide { position: absolute; right: 3%; top: 10%; width: 25%; z-index: 0; text-align: center; opacity: 0.62; pointer-events: none; color: #fff; font: 700 calc(1.15 * var(--vw))/1.4 system-ui, sans-serif; letter-spacing: 0.08em; }
+	.feltSide.l { right: auto; left: 3%; }
+	.feltSide div { white-space: nowrap; }
+	.feltSide small { display: block; margin-top: 0.5em; font-size: 0.85em; font-weight: 600; letter-spacing: 0.03em; opacity: 0.85; }
+	.payTable { display: inline-grid; grid-template-columns: auto auto; grid-column-gap: 1.2em; text-align: left; margin: 0.15em 0.6em; vertical-align: top; }
+	.payTable b { grid-column: 1 / -1; text-align: center; letter-spacing: 0.14em; margin-bottom: 0.15em; }
+	.payTable i { font-style: normal; text-align: right; }
+	/* the other game, in a corner */
+	#otherGame { position: absolute; left: 2.5%; top: 1.6%; z-index: 13; padding: 7px 14px; border-radius: 999px; background: rgba(7, 22, 14, 0.92); border: 1px solid var(--edge2); font: 600 calc(0.9 * var(--vw)) system-ui, sans-serif; color: var(--muted); max-width: 46%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	#otherGame b { color: var(--text); }
+
+	/* the round is over: the winner's podium */
+	.over { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 50; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(30, 26, 6, 0.92), rgba(0, 0, 0, 0.95)); }
+	.overBox { text-align: center; padding: 20px; animation: overIn 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+	@keyframes overIn { from { transform: scale(0.3); opacity: 0; } to { transform: none; opacity: 1; } }
+	.overBox h1 { font: 900 clamp(40px, calc(5 * var(--vw)), 96px)/1.05 Georgia, serif; color: var(--gold); margin: 10px 0 30px; text-shadow: 0 6px 0 #6b4c00, 0 0 40px rgba(255, 213, 74, 0.5); }
+	.podium { display: flex; align-items: flex-end; justify-content: center; gap: clamp(12px, calc(2 * var(--vw)), 34px); }
+	.pod { display: flex; flex-direction: column; align-items: center; gap: 8px; width: clamp(150px, calc(15 * var(--vw)), 260px); }
+	.pod .medal { font-size: clamp(44px, calc(4.5 * var(--vw)), 80px); }
+	.pod b { font: 800 clamp(20px, calc(2 * var(--vw)), 36px) Georgia, serif; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.pod .amt { font: 700 clamp(18px, calc(1.6 * var(--vw)), 30px) Georgia, serif; color: var(--gold); }
+	.pod .block { width: 100%; border-radius: 14px 14px 0 0; display: grid; place-items: center; font: 900 clamp(30px, calc(3 * var(--vw)), 54px) Georgia, serif; color: rgba(0, 0, 0, 0.35); background: linear-gradient(#f6d055, #b8881c); }
+	.pod.p1 .block { height: clamp(120px, calc(16 * var(--vh)), 200px); }
+	.pod.p2 .block { height: clamp(80px, calc(11 * var(--vh)), 140px); background: linear-gradient(#e6e6e6, #9a9a9a); }
+	.pod.p3 .block { height: clamp(60px, calc(8 * var(--vh)), 100px); background: linear-gradient(#e0a36a, #9a5c24); }
+	.overRest { margin-top: 22px; font-size: clamp(15px, calc(1.3 * var(--vw)), 22px); color: var(--muted); }
+	.overRest b { color: var(--text); }
+	.overAwards { margin-top: 16px; display: flex; gap: 28px; justify-content: center; flex-wrap: wrap; font: 600 clamp(15px, calc(1.35 * var(--vw)), 24px) system-ui; }
+	.overAwards b { color: var(--gold); }
+	.overNote { margin-top: 18px; font: 600 clamp(18px, calc(1.6 * var(--vw)), 28px) Georgia, serif; }
+
+	#soundHint { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 70; background: #102a1d; border: 1px solid var(--gold); color: var(--gold); padding: 10px 18px; border-radius: 999px; font-weight: 700; cursor: pointer; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
+</style>
+</head>
+<body>
+<div id="app">
+	<header>
+		<div id="status">
+			<div id="ball" class="ball empty">?</div>
+			<div><div id="sBig">Connecting…</div><div id="sSmall"></div></div>
+		</div>
+		<div id="countdown" hidden><div class="label">Bets close in</div><div id="cdVal"></div></div>
+		<div id="histWrap"><div class="label" id="histLabel">Last numbers</div><div id="history"></div></div>
+		<div id="join"><div id="joinWifiQR" class="qrBox" hidden></div><div id="joinQR" class="qrBox"></div><div><div class="label" id="joinLabel">Join on your phone</div><b id="joinAddr"></b></div></div>
+		<button class="btn hbtn gameBtn" data-g="roulette" title="Show the roulette table (G)">🎡</button>
+		<button class="btn hbtn gameBtn" data-g="bj" title="Show the blackjack table (G)">🃏</button>
+		<button class="btn hbtn gameBtn" data-g="pk" title="Show the Three Card Poker table (G)">♠</button>
+		<button class="btn hbtn" id="bSound" title="Sound effects on / off">🔊</button>
+		<button class="btn hbtn" id="bVoice" title="The announcer on / off">🗣</button>
+		<button class="btn hbtn" id="bFS" title="Full screen (F)">⛶</button>
+	</header>
+	<div id="ticker"><div id="tkMsg"></div><div id="tkTime"></div></div>
+	<main id="boardWrap">
+		<svg id="board" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"></svg>
+		<div id="bjTable" hidden>
+			<div class="bjtFelt">
+				<div class="feltMid"><img class="feltLogo" src="/logo-felt.png" alt="" /><img class="feltName" src="/felt-blackjack.png" alt="" /></div>
+				<div class="bjtLabel">DEALER</div>
+				<div class="hand" id="tvDealer"></div>
+				<div id="tvDealerVal"></div>
+				<div id="tvBjMsg"></div>
+				<div class="bjtSeats" id="tvSeats"></div>
+				<div class="feltSide l">
+					<div>BLACKJACK PAYS 3 TO 2</div>
+					<div>INSURANCE PAYS 2 TO 1</div>
+				</div>
+				<div class="feltSide">
+					<div>DEALER STANDS ON SOFT 17</div>
+					<small>Double on any two cards · split up to 4 hands</small>
+				</div>
+			</div>
+		</div>
+		<div id="pkTable" hidden>
+			<div class="bjtFelt">
+				<div class="feltMid"><img class="feltLogo" src="/logo-felt.png" alt="" /><img class="feltName" src="/felt-poker.png" alt="" /></div>
+				<div class="bjtLabel">DEALER · PLAYS WITH QUEEN HIGH OR BETTER</div>
+				<div class="hand" id="tvPkDealer"></div>
+				<div id="tvPkDealerVal"></div>
+				<div id="tvPkMsg"></div>
+				<div class="bjtSeats" id="tvPkSeats"></div>
+				<div class="feltSide l">
+					<div class="payTable"><b>PAIR PLUS</b><span>Straight flush</span><i>40 to 1</i><span>Three of a kind</span><i>30 to 1</i><span>Straight</span><i>6 to 1</i><span>Flush</span><i>4 to 1</i><span>Pair</span><i>1 to 1</i></div>
+				</div>
+				<div class="feltSide">
+					<div class="payTable"><b>ANTE BONUS</b><span>Straight flush</span><i>5 to 1</i><span>Three of a kind</span><i>4 to 1</i><span>Straight</span><i>1 to 1</i></div>
+				</div>
+			</div>
+		</div>
+		<div id="otherGame" hidden></div>
+		<div class="cele" id="cele" hidden></div>
+		<div id="feed"></div>
+		<div class="joinBig" id="joinBig" hidden>
+			<div class="jbTitle">📱 Scan to join!</div>
+			<div class="jbWifi" id="joinBigWifi" hidden><span>📶 Join the Wi-Fi</span><b id="joinBigWifiName"></b></div>
+			<div class="jbQrs">
+				<div class="jbStep" id="joinBigWifiStep" hidden><div class="jbNum"><b>1</b>Join the Wi-Fi</div><div class="qrBox" id="joinBigWifiQR"></div><div class="jbNet" id="joinBigWifiNet"></div></div>
+				<div class="jbStep"><div class="jbNum"><b>2</b>Open the game</div><div class="qrBox" id="joinBigQR"></div><div class="jbAddr" id="joinBigAddr"></div></div>
+			</div>
+			<div class="jbSub" id="joinBigSub">Same Wi-Fi as the TV · then type the code the host gives you</div>
+		</div>
+	</main>
+	<section id="lb"></section>
+</div>
+
+<div class="nmb" id="nmb" hidden><span>NO MORE BETS</span></div>
+<div class="wheelOverlay" id="wheelOv" hidden>
+	<div class="wheelBox"><svg id="wheel" xmlns="http://www.w3.org/2000/svg"></svg><div class="wheelResult" id="wheelResult"></div></div>
+</div>
+<div class="over" id="over" hidden><div class="overBox" id="overBox"></div></div>
+<div id="soundHint" hidden>🔊 Click anywhere to turn the sound on</div>
+<div class="conn" id="conn" hidden>Reconnecting to the server…</div>
+
+<script>
+	// If this browser can't run the page (an old TV browser), say so on the screen and in the server's
+	// window instead of showing "Connecting…" for ever. Plain old JavaScript on purpose, so any browser runs it.
+	(function () {
+		// no gap in flex boxes (Chrome before 84)? then the CSS above uses margins
+		var t = document.createElement('div');
+		t.style.cssText = 'display:flex;flex-direction:column;row-gap:1px;position:absolute;visibility:hidden';
+		t.appendChild(document.createElement('div'));
+		t.appendChild(document.createElement('div'));
+		document.body.appendChild(t);
+		if (t.scrollHeight !== 1) document.documentElement.className += ' nogap';
+		document.body.removeChild(t);
+
+		// how many pixels this browser really draws, for the server's window (when the page opens, and whenever
+		// full screen goes on or off)
+		var again = null;
+		function showSize() {
+			var w = window.innerWidth, hh = window.innerHeight, dpr = window.devicePixelRatio || 1;
+			var sw = screen.width || w, sh = screen.height || hh, full = !!document.fullscreenElement;
+			var scale = window.visualViewport ? Math.round(window.visualViewport.scale * 1000) / 1000 : 1;
+			var zoom = window.tvZoom || 1;
+			if (zoom !== 1) {
+				w = Math.round(w / zoom);
+				hh = Math.round(hh / zoom);
+			}
+			try {
+				var h = new XMLHttpRequest();
+				h.open('POST', '/api/tv-hello');
+				h.setRequestHeader('Content-Type', 'application/json');
+				h.send(JSON.stringify({ w: w, h: hh, dpr: dpr, sw: sw, sh: sh, scale: scale, zoom: window.tvZoom || 1, full: full, sound: window.tvSound || '', ua: navigator.userAgent }));
+			} catch (err) {}
+		}
+		setTimeout(showSize, 2000);
+
+		// Full screen on a TV stick: Silk drops the 1920-wide layout and goes back to 960. Ask for it again, and if
+		// it won't, shrink the page ourselves (the sizes in the CSS follow --vw / --vh, so they shrink with it).
+		function relayout() {
+			var html = document.documentElement, meta = document.querySelector('meta[name=viewport]');
+			html.style.zoom = '';
+			html.style.removeProperty('--vw');
+			html.style.removeProperty('--vh');
+			window.tvZoom = 1;
+			if (window.tvStick && meta) {
+				var c = meta.getAttribute('content');
+				meta.setAttribute('content', 'width=device-width');
+				meta.setAttribute('content', c);
+			}
+			setTimeout(function () {
+				var w = document.documentElement.clientWidth || window.innerWidth, hh = document.documentElement.clientHeight || window.innerHeight;
+				if (window.tvStick && w < 1400) {
+					var z = w / 1920;
+					html.style.zoom = z;
+					html.style.setProperty('--vw', '19.2px');
+					html.style.setProperty('--vh', hh / z / 100 + 'px');
+					window.tvZoom = Math.round(z * 1000) / 1000;
+				}
+				showSize();
+				// a zoom change isn't a resize to the browser: say it is, so the page draws again at the new size (the
+				// card tables fit their seats to it)
+				window.dispatchEvent(new Event('resize'));
+			}, 400);
+		}
+		document.addEventListener('fullscreenchange', function () {
+			setTimeout(relayout, 300);
+		});
+		window.addEventListener('resize', function () {
+			clearTimeout(again);
+			again = setTimeout(showSize, 800);
+		});
+
+		var problems = [];
+		window.addEventListener('error', function (e) {
+			var t = e.target;
+			var what = t && t !== window && (t.src || t.href) ? 'could not load ' + (t.src || t.href) : (e.message || 'an error') + (e.filename ? ' (' + e.filename.split('/').pop() + ' line ' + e.lineno + ')' : '');
+			if (problems.length < 5) problems.push(what);
+		}, true);
+		setTimeout(function () {
+			if (window.tvStarted) return;
+			var ua = navigator.userAgent, m = /Chrome\/(\d+)/.exec(ua);
+			var modules = 'noModule' in document.createElement('script');
+			var box = document.createElement('div');
+			box.style.cssText = 'position:fixed;left:8%;right:8%;top:22%;z-index:99;padding:28px 34px;background:#2a0d10;border:3px solid #ff5a5a;border-radius:20px;color:#fff;font:22px/1.4 sans-serif;text-align:left';
+			var lines = [
+				"This TV's web browser can't run the roulette page.",
+				'Browser: ' + (m ? 'Chrome ' + m[1] : 'unknown') + (/Web0S|webOS/i.test(ua) ? ' (LG webOS)' : '') + (modules ? '' : ' - too old for modern web pages'),
+				problems.length ? 'Problem: ' + problems[0] : '',
+				'The details are in the server window on the laptop.'
+			];
+			for (var i = 0; i < lines.length; i++) {
+				if (!lines[i]) continue;
+				var p = document.createElement('div');
+				p.textContent = lines[i];
+				if (i === 0) p.style.cssText = 'font-size:30px;font-weight:bold;color:#ffd54a;margin-bottom:12px';
+				box.appendChild(p);
+			}
+			document.body.appendChild(box);
+			try {
+				var x = new XMLHttpRequest();
+				x.open('POST', '/api/tv-problem');
+				x.setRequestHeader('Content-Type', 'application/json');
+				x.send(JSON.stringify({ ua: ua, url: location.href, problems: problems }));
+			} catch (err) {}
+		}, 8000);
+	})();
+</script>
+<script type="module">
+	import { createBoard, createWheel, connect, describe, colorOf, lbl, money, esc, chipVars, ranked, medalFor, ordinal, clockTime, timeLeft, BET, landAfter } from '/board.js';
+	import { qrSVG } from '/qr.js';
+	import { cardHTML, handValue, isBlackjack, valueText, RANKS, OUTCOME, pokerHand, dealerQualifies, PK_OUTCOME } from '/cards.js';
+	import { unlockAudio, audioReady, isSoundOn, isVoiceOn, setSound, setVoice, sfx, createSpinSound, warmBallSounds, announce, announcePlayer, loadAnnouncer, warmAnnouncer, announcerVoice, spokenNumber, confetti } from '/fx.js';
+	window.tvStarted = true; // the page's code is running (see the check above)
+
+	// The TV only shows the table: nothing here can bet, spin or change a balance.
+	const $ = (s) => document.querySelector(s);
+	const board = createBoard($('#board'));
+	const drawWheel = createWheel($('#wheel'));
+	const spinSound = createSpinSound();
+	const pick = (a) => a[Math.floor(Math.random() * a.length)];
+	const HYPE = ['WINNER WINNER!', 'KA-CHING!', 'CHA-CHING!', 'BOOM!', 'NICE ONE!', 'ON A ROLL!', 'WHAT A SPIN!', 'MONEY!'];
+	const BIG = ['JACKPOT!', 'HUGE WIN!', 'BIG MONEY!', 'UNBELIEVABLE!', 'MAKE IT RAIN!', 'HIGH ROLLER!'];
+	const STRAIGHT = ['STRAIGHT UP!', 'BULLSEYE!', 'RIGHT ON THE NUMBER!', 'NAILED IT!'];
+	const HOUSE = ['THE HOUSE WINS!', 'OUCH!', 'SO CLOSE!', 'NOT THIS TIME!'];
+
+	let S = null, prev = null, first = true, leaderBefore = null;
+	const m$ = (v) => money(S.settings.currency, v);
+	const spokenMoney = (v) => `${Math.round(v)}${S.settings.currency === '$' ? ' dollars' : ''}`;
+	const live = connect('tv', (s) => { // as the TV: the stream also carries the Wi-Fi QR
+		prev = S;
+		S = s;
+		noticeChanges();
+		render();
+		first = false;
+	}, (ok) => ($('#conn').hidden = ok));
+
+	// ---------------------------------------------------------------- sound switches
+	function soundButtons() {
+		$('#bSound').textContent = isSoundOn() ? '🔊' : '🔇';
+		$('#bSound').classList.toggle('off', !isSoundOn());
+		$('#bVoice').classList.toggle('off', !isVoiceOn() || !isSoundOn());
+		$('#bVoice').title = `The announcer on / off${announcerVoice() ? ` (${announcerVoice()}, ElevenLabs)` : ' (the browser\'s voice: run npm run announcer for a better one)'}`;
+		$('#soundHint').hidden = !isSoundOn() || audioReady();
+	}
+	// the ElevenLabs clips, if they've been made
+	loadAnnouncer().then(() => {
+		warmAnnouncer();
+		soundButtons();
+	});
+	$('#bSound').addEventListener('click', (e) => {
+		e.stopPropagation();
+		setSound(!isSoundOn());
+		setTimeout(soundButtons, 50);
+	});
+	$('#bVoice').addEventListener('click', (e) => {
+		e.stopPropagation();
+		setVoice(!isVoiceOn());
+		if (isVoiceOn()) announce('hello', 'Announcer on');
+		soundButtons();
+	});
+	// A browser plays sound only once something on the page has been pressed (its rule, not ours). Try anyway:
+	// some TV browsers allow it. If not, the first press anywhere turns it on (on a TV stick that press also
+	// goes full screen, so one press of OK on the remote does both).
+	const soundReady = () => {
+		soundButtons();
+		warmAnnouncer();
+		warmBallSounds();
+	};
+	for (const ev of ['pointerdown', 'keydown'])
+		addEventListener(ev, () => {
+			if (isSoundOn()) unlockAudio();
+			setTimeout(soundReady, 50);
+		});
+	let firstPress = true;
+	addEventListener('click', (e) => {
+		if (!firstPress) return;
+		firstPress = false;
+		if (window.tvStick && !document.fullscreenElement && !(e.target.closest && e.target.closest('button'))) fs();
+	});
+	$('#soundHint').textContent = window.tvStick ? '🔊 Press OK on the remote for sound and full screen' : '🔊 Click anywhere to turn the sound on';
+	if (isSoundOn()) unlockAudio();
+	setTimeout(() => {
+		window.tvSound = audioReady() ? 'started by itself' : 'waits for the first press';
+		soundReady();
+	}, 500);
+	soundButtons();
+
+	// ---------------------------------------------------------------- which game this TV shows (🃏 / 🎡, or G)
+	const GAMES = ['roulette', 'bj', 'pk'];
+	let tvGame = GAMES.indexOf(localStorage.getItem('rn.tvGame')) >= 0 ? localStorage.getItem('rn.tvGame') : 'roulette';
+	function setTvGame(g) {
+		tvGame = g;
+		localStorage.setItem('rn.tvGame', g);
+		clearFeed();
+		$('#cele').hidden = true;
+		if (S) render();
+	}
+	document.querySelectorAll('.gameBtn').forEach((b) =>
+		b.addEventListener('click', (e) => {
+			e.stopPropagation();
+			setTvGame(b.dataset.g);
+		})
+	);
+	addEventListener('keydown', (e) => e.key.toLowerCase() === 'g' && setTvGame(GAMES[(GAMES.indexOf(tvGame) + 1) % GAMES.length]));
+
+	// ---------------------------------------------------------------- what changed (for the sounds)
+	const staked = (r) => Object.values(r.bets).reduce((t, st) => t + Object.values(st).reduce((a, b) => a + b, 0), 0);
+	function noticeChanges() {
+		const r = S.round;
+		if (r.phase !== 'result') leaderBefore = (ranked(S.players)[0] || {}).id || null;
+		if (first || !prev) {
+			if (r.phase === 'result') celeFor = r.resolvedAt; // opened after the win: don't celebrate it again
+			if (S.game.ended) overFor = S.game.endedAt;
+			return;
+		}
+		const pr = prev.round;
+		if (S.game.no !== prev.game.no) announce('newround', 'A brand new round! Good luck everyone!');
+		if (tvGame !== 'roulette') {
+			clearFeed();
+			if (r.phase === 'result' && celeFor !== r.resolvedAt) celeFor = r.resolvedAt; // not celebrated later either
+			return tvGame === 'bj' ? bjChanges() : pkChanges();
+		}
+		if (r.no === pr.no && staked(r) > staked(pr)) sfx.chip();
+		if (r.phase === 'closed' && pr.phase !== 'closed') {
+			sfx.bell();
+			announce(S.game.closing ? 'final' : 'nmb', 'No more bets');
+		}
+		// a real wheel's number, typed in by the admin (the virtual wheel calls its number as the ball lands)
+		if (r.phase === 'result' && pr.phase !== 'result' && !r.spin) announce('n' + lbl(r.result), spokenNumber(r.result));
+		if (S.game.no === prev.game.no && r.phase === 'betting' && r.no !== pr.no && !S.game.ended) announce('place', 'Place your bets');
+		// the bet feed: what each player just put down
+		if (r.phase === 'betting' && r.no === pr.no) for (const e of newBets(r, pr)) betLine(e);
+		if (r.phase !== 'betting' || r.no !== pr.no) clearFeed();
+	}
+
+	// ---------------------------------------------------------------- the bet feed
+	const LINES = {
+		allin: ['ALL IN! {n} is going for broke!', '{n} pushes everything onto the table!', 'No fear! {n} is all in!'],
+		big: ['{n} is going big with this one! {amt} on {bet}', 'Whoa! {n} just put {amt} on {bet}!', '{n} means business: {amt} on {bet}', 'High roller alert: {n}! {amt} on {bet}'],
+		hot: ['🔥 {n} is on a {s}-win streak and going again!', '🔥 {n} rides the hot streak: {amt} on {bet}', '🔥 Can {n} make it {s1} in a row?'],
+		buzzer: ['{n} sneaks one in at the buzzer!', 'Just in time, {n}! {amt} on {bet}', 'Last-second chips from {n}!'],
+		many: ['{n} has chips everywhere!', '{n} is covering half the table!', '{n} is spreading chips like confetti!'],
+		small: ['{n} dips a toe in the water', 'Careful does it, {n}!', '{n} tests the waters: {amt} on {bet}', '{n} is playing it safe'],
+		straight: ['{n} fancies {bet} straight up', '{n} is feeling lucky on {bet}', '{n} likes the look of {bet}'],
+		zero: ['{n} is chasing the green!', '{n} goes for {bet}. Bold!'],
+		even: ['{n} is backing {bet}', '{n} says {bet}!', '{n} plays it smart on {bet}'],
+		outside: ['{n} takes {bet}', '{n} spreads it over {bet}'],
+		inside: ['{n} covers {bet}', '{n} is spreading the love: {bet}']
+	};
+	/** a bet as it's said: "17", "red", "the 2nd 12", "the 17/20 split" */
+	function betWords(id) {
+		const b = BET[id], short = b.name.replace(/^\S+( line)? /, '');
+		return {
+			straight: short,
+			even: b.name.toLowerCase(),
+			dozen: `the ${b.name}`,
+			column: `the ${b.name.toLowerCase()}`,
+			split: `the ${short} split`,
+			street: `street ${short}`,
+			corner: `the ${short} corner`,
+			line: `the ${short} six line`,
+			trio: `the ${short} trio`,
+			five: 'the top line'
+		}[b.type];
+	}
+	/** what each player added since the last update: [{ pid, added, bets: [[betId, amount]] }] */
+	function newBets(r, pr) {
+		const out = new Map();
+		for (const [betId, st] of Object.entries(r.bets))
+			for (const [pid, amt] of Object.entries(st)) {
+				const before = (pr.bets[betId] || {})[pid] || 0;
+				if (amt > before + 1e-9) {
+					const e = out.get(pid) || { pid, added: 0, bets: [] };
+					e.added += amt - before;
+					e.bets.push([betId, amt - before]);
+					out.set(pid, e);
+				}
+			}
+		return [...out.values()];
+	}
+	const lastLine = new Map(), saidOnce = new Set(); // pid -> time; `${spin}:${pid}:${kind}`
+	function betLine(e) {
+		const p = S.players.find((x) => x.id === e.pid);
+		if (!p) return;
+		const r = S.round, now = live.clock(), worth = p.balance + p.onTable;
+		const minChip = Math.min(...S.settings.denoms);
+		const [betId, amt] = e.bets.reduce((a, b) => (b[1] > a[1] ? b : a)); // the biggest chip of this go
+		const b = BET[betId], spots = Object.values(r.bets).filter((st) => st[p.id] > 0).length;
+		const once = (kind) => !saidOnce.has(`${r.no}:${p.id}:${kind}`) && saidOnce.add(`${r.no}:${p.id}:${kind}`);
+		let kind;
+		if (p.onTable > 0 && p.balance < minChip && once('allin')) kind = 'allin';
+		else if (worth > 0 && (p.onTable >= worth * 0.5 || e.added >= worth * 0.3) && once('big')) kind = 'big';
+		else if (p.streak >= 3 && once('hot')) kind = 'hot';
+		else if (Date.now() - (lastLine.get(p.id) || 0) < 4000) return; // a line a player every few seconds
+		else if (r.closesAt && r.closesAt - now < 6000) kind = 'buzzer';
+		else if (spots >= 6 && once('many')) kind = 'many';
+		else if (e.added <= minChip && p.onTable <= worth * 0.1) kind = 'small';
+		else if (b.type === 'straight') kind = b.nums[0] === 0 || b.nums[0] === 37 ? 'zero' : 'straight';
+		else if (b.type === 'even') kind = 'even';
+		else if (b.type === 'dozen' || b.type === 'column') kind = 'outside';
+		else kind = 'inside';
+		lastLine.set(p.id, Date.now());
+		const text = pick(LINES[kind]).replace('{n}', `<b>${esc(p.name)}</b>`).replace('{amt}', m$(e.added)).replace('{bet}', esc(betWords(betId))).replace('{s1}', p.streak + 1).replace('{s}', p.streak);
+		const el = document.createElement('div');
+		el.className = 'fb' + (kind === 'allin' ? ' allin' : kind === 'big' ? ' big' : kind === 'hot' ? ' hot' : '');
+		el.setAttribute('style', chipVars(p.color));
+		el.innerHTML = `<span class="chipdot sm"></span><span>${text}</span>`;
+		const feed = $('#feed');
+		feed.insertBefore(el, feed.firstChild);
+		while (feed.children.length > 4) feed.lastChild.remove();
+		setTimeout(() => {
+			el.classList.add('out');
+			setTimeout(() => el.remove(), 650);
+		}, kind === 'allin' || kind === 'big' ? 7000 : 5000);
+		// the big moments out loud: "Alex is all in!" (or the general line if their name isn't recorded)
+		if (kind === 'allin') announcePlayer(p.voice, 'allin', 'allin', `${p.name} is all in!`);
+		if (kind === 'big') announcePlayer(p.voice, 'big', 'bigbet', `${p.name} is going big!`);
+	}
+	function clearFeed() {
+		for (const el of $('#feed').children) el.classList.add('out');
+		setTimeout(() => ($('#feed').innerHTML = ''), 650);
+	}
+
+
+	// ---------------------------------------------------------------- the blackjack table
+	const bjBets = (b) => Object.keys(b.bets).reduce((t, k) => t + b.bets[k], 0);
+	const bjCards = (b) => (b.seats ? Object.keys(b.seats).reduce((t, k) => t + b.seats[k].hands.reduce((u, h) => u + h.cards.length, 0), 0) : 0);
+	const playerOf = (id) => S.players.find((p) => p.id === id);
+	function bjChanges() {
+		const b = S.bj, pb = prev.bj;
+		if (b.no === pb.no && bjBets(b) > bjBets(pb)) sfx.chip();
+		if (b.phase === 'insurance' && pb.phase !== 'insurance') setTimeout(() => announce('bjinsurance', 'Insurance, anyone?'), b.dealMs);
+		// blackjack on the deal: called once the cards are out
+		if (pb.phase === 'betting' && b.phase !== 'betting' && b.seats) {
+			const naturals = Object.keys(b.seats).filter((pid) => b.seats[pid].hands[0].natural);
+			if (naturals.length)
+				setTimeout(() => {
+					const p = playerOf(naturals[0]);
+					if (p) announcePlayer(p.voice, 'bj', 'bjblackjack', `${p.name} has blackjack!`);
+				}, b.dealMs + 300);
+		}
+		if (b.phase === 'result' && pb.phase !== 'result' && b.results) {
+			const d = b.dealer.cards, dv = handValue(d).total, res = b.results, ids = Object.keys(res);
+			const winners = ids.filter((id) => res[id].net > 0), naturals = ids.filter((id) => b.seats[id].hands.some((h) => h.outcome === 'blackjack'));
+			if (isBlackjack(d)) announce('bjdealerbj', 'The dealer has blackjack!');
+			else if (dv > 21) announce('bjbust', 'The dealer busts!');
+			if (winners.length) {
+				naturals.length ? sfx.bigWin() : sfx.win();
+				confetti({ count: naturals.length ? 220 : 120 });
+				if (!isBlackjack(d) && dv <= 21) announce('winner', 'We have a winner!');
+			} else if (ids.length) {
+				sfx.lose();
+				if (!isBlackjack(d) && dv <= 21) announce('house', 'The house wins this one!');
+			}
+		}
+		if (b.phase === 'betting' && b.no !== pb.no && !S.game.ended && !b.closed && S.game.no === prev.game.no) announce('bjplace', 'Place your bets for blackjack!');
+	}
+	/** the dealer's cards as far as they've been turned over (one by one, on the server's clock) */
+	function dealerShown(b, now) {
+		const d = b.dealer;
+		if (!d) return [];
+		if (!d.revealed || now < b.dealerAt) return [d.cards[0], null];
+		return d.cards.slice(0, Math.min(d.cards.length, 2 + Math.max(0, Math.floor((now - b.dealerAt) / b.step))));
+	}
+	function valBadge(cards, natural) {
+		const t = valueText(cards, natural);
+		return `<span class="bjVal${/^Bust/.test(t) ? ' bust' : t === 'Blackjack' ? ' bj' : ''}">${t}</span>`;
+	}
+	// cards already on the TV aren't dealt in again; the deal itself goes out card by card, in order
+	let tvSeen = {}, tvSeenNo = null;
+	function tvCards(key, cards, delays) {
+		const fresh = !Object.prototype.hasOwnProperty.call(tvSeen, key), seen = tvSeen[key] || 0;
+		tvSeen[key] = cards.length;
+		return cards
+			.map((c, i) => {
+				if (i < seen) return cardHTML(c, '');
+				const d = delays ? delays[i] || 0 : 0;
+				// the flick of a card: as each card of the deal lands, or a hit / double / the dealer's draw (not when
+				// the page opens on a hand already dealt)
+				if (tvGame === 'bj' && !first && (delays || !fresh)) d > 0 ? setTimeout(() => sfx.card(), d) : sfx.card();
+				return d > 0 ? cardHTML(c, 'new').replace('<span class="pcard', `<span style="animation-delay:${Math.round(d)}ms" class="pcard`) : cardHTML(c, 'new');
+			})
+			.join('');
+	}
+	/** A full table (8+ players, or lots of split hands) would hang over the felt's curved bottom edge: make the
+	 *  seats smaller (everything in them is sized in --vw), so more fit on a row, just enough that every seat's
+	 *  bottom corners are inside the felt. */
+	function fitSeats(el) {
+		const kids = el.children, VW = getComputedStyle(document.documentElement).getPropertyValue('--vw').trim() || '1vw';
+		const size = (k) => {
+			for (let i = 0; i < kids.length; i++) kids[i].style.setProperty('--vw', k === 1 ? '' : 'calc(' + k.toFixed(3) + ' * ' + VW + ')');
+		};
+		size(1);
+		const F = el.parentNode.getBoundingClientRect();
+		if (!F.height || !kids.length) return;
+		// the felt's bottom edge: half an ellipse across its whole width, 16% of its height deep (its border-radius)
+		const cx = F.left + F.width / 2, rx = F.width / 2, ry = 0.16 * F.height, bottom = F.bottom - 3 - 0.015 * F.height;
+		const edge = (x) => {
+			const e = Math.min(1, Math.abs(x - cx) / rx);
+			return bottom - ry * (1 - Math.sqrt(1 - e * e));
+		};
+		const fits = () => {
+			for (let i = 0; i < kids.length; i++) {
+				const r = kids[i].getBoundingClientRect();
+				if (r.height && (r.bottom > edge(r.left) || r.bottom > edge(r.right))) return false;
+			}
+			return true;
+		};
+		if (fits()) return;
+		let lo = 0.45, hi = 1;
+		for (let i = 0; i < 7; i++) {
+			const mid = (lo + hi) / 2;
+			size(mid);
+			if (fits()) lo = mid;
+			else hi = mid;
+		}
+		size(lo);
+	}
+	function renderBjTable() {
+		const b = S.bj, now = live.clock(), seats = b.seats || {}, ids = Object.keys(seats), n = ids.length, resolved = b.phase === 'result';
+		if (tvSeenNo !== b.no) {
+			tvSeen = {};
+			tvSeenNo = b.no;
+		}
+		// when each card of the deal lands: one each, the dealer's, a second each, the dealer's face-down one
+		const since = now - (b.dealtAt || 0), dealing = b.dealtAt && since < b.dealMs;
+		const at = (idx) => (dealing ? Math.max(0, idx * 220 - since) : 0);
+		const dc = dealerShown(b, now), hidden = dc[1] === null;
+		$('#tvDealer').innerHTML = b.dealer ? tvCards('d', dc, dealing ? [at(n), at(2 * n + 1)] : null) : '';
+		$('#tvDealerVal').innerHTML = b.dealer ? (hidden ? `<span class="bjVal">shows ${RANKS[dc[0] % 13]}</span>` : valBadge(dc)) : '';
+		// the big line on the felt
+		let msg = '';
+		if (S.game.ended) msg = '🏆 Prize time!';
+		else if (b.phase === 'betting') msg = b.closed ? 'No more hands this round' : Object.keys(b.bets).length ? (b.closesAt ? 'Last bets…' : 'Place your bets!') : 'Place your bets!';
+		else if (b.phase === 'insurance') msg = 'Insurance? The dealer shows an Ace';
+		else if (resolved) {
+			const dv = valueText(b.dealer.cards);
+			msg = dv === 'Blackjack' ? 'DEALER HAS BLACKJACK' : /^Bust/.test(dv) ? 'DEALER BUSTS!' : `Dealer has ${dv.replace('soft ', '')}`;
+		}
+		$('#tvBjMsg').textContent = msg;
+		$('#bjTable .bjtFelt').classList.toggle('open', b.phase === 'betting');
+		// the seats
+		const el = $('#tvSeats');
+		el.classList.toggle('many', (n || Object.keys(b.bets).length) > 10);
+		if (b.phase === 'betting') {
+			const bettors = Object.keys(b.bets);
+			el.innerHTML = bettors.length
+				? bettors
+						.map((pid) => {
+							const p = playerOf(pid);
+							return p ? `<div class="bjtSeat" style="${chipVars(p.color)}"><div class="bjtName"><span class="chipdot sm"></span>${esc(p.name)}</div><div class="bjtBet">${m$(b.bets[pid])}</div></div>` : '';
+						})
+						.join('')
+				: '';
+			return fitSeats(el);
+		}
+		el.innerHTML = ids
+			.map((pid, k) => {
+				const p = playerOf(pid), st = seats[pid];
+				if (!p) return '';
+				const cur = b.phase === 'playing' ? st.hands.findIndex((h) => !h.done) : -1, res = resolved && b.results ? b.results[pid] : null;
+				const hands = st.hands
+					.map((h, i) => {
+						const delays = dealing && i === 0 ? [at(k), at(n + 1 + k)] : null;
+						return `<div class="bjtHand${i === cur && st.hands.length > 1 ? ' cur' : ''}"><div class="hand">${tvCards(pid + ':' + i, h.cards, delays)}</div><div class="bjtMeta">${valBadge(h.cards, h.natural)} ${m$(h.bet)}${h.doubled ? ' ×2' : ''}${h.outcome ? ` <span class="bjOut ${h.outcome}">${OUTCOME[h.outcome]}</span>` : ''}</div></div>`;
+					})
+					.join('');
+				const ins = st.insurance > 0 ? ' · insured' : '';
+				const net = res ? `<div class="bjtNet ${res.net > 0 ? 'up' : 'down'}">${res.net > 0 ? '+' + m$(res.net) : res.net === 0 ? 'push' : '−' + m$(-res.net)}</div>` : '';
+				return `<div class="bjtSeat${cur >= 0 ? ' turn' : ''}${res && res.net > 0 ? ' won' : ''}" style="${chipVars(p.color)}"><div class="bjtName"><span class="chipdot sm"></span>${esc(p.name)}${ins}</div>${hands}${net}</div>`;
+			})
+			.join('');
+		fitSeats(el);
+	}
+	/** the header's status, for the blackjack table */
+	function bjStatus() {
+		const b = S.bj, n = b.seats ? Object.keys(b.seats).length : Object.keys(b.bets).length;
+		const ball = $('#ball'), big = $('#sBig'), small = $('#sSmall');
+		ball.className = 'ball empty';
+		ball.textContent = '🃏';
+		let t, sm = `Hand ${b.no} · ${n} player${n === 1 ? '' : 's'}`;
+		if (S.game.ended) [t, sm] = ['Round over', 'Prize time! The next round starts soon'];
+		else if (b.phase === 'betting') {
+			t = b.closed ? "Time's up" : 'Place your bets';
+			sm = b.closed ? 'No more blackjack hands this round' : b.closesAt ? 'Bet on your phone before the cards come out' : `Blackjack · the ${S.settings.bjBetSeconds}s countdown starts with the first bet`;
+		} else if (b.phase === 'insurance') [t, sm] = ['Insurance?', sm + ' · the dealer shows an Ace'];
+		else if (b.phase === 'playing') {
+			const left = Object.keys(b.seats).filter((k) => b.seats[k].hands.some((h) => !h.done)).length;
+			[t, sm] = ['Make your moves', `${sm} · ${left} still to play`];
+		} else if (b.phase === 'dealer') t = 'The dealer plays…';
+		else {
+			const won = Object.keys(b.results || {}).filter((k) => b.results[k].net > 0).length;
+			[t, sm] = [$('#tvBjMsg').textContent || 'Hand over', `${won} winner${won === 1 ? '' : 's'} · hand ${b.no}`];
+		}
+		big.textContent = t;
+		small.textContent = sm;
+	}
+
+	// ---------------------------------------------------------------- the Three Card Poker table
+	const pkBets = (k) => Object.keys(k.bets).reduce((t, id) => t + k.bets[id].ante + k.bets[id].pair, 0);
+	function pkChanges() {
+		const k = S.pk, pk0 = prev.pk;
+		if (k.no === pk0.no && pkBets(k) > pkBets(pk0)) sfx.chip();
+		if (k.phase === 'result' && pk0.phase !== 'result' && k.results) {
+			const dh = pokerHand(k.dealer.cards), ids = Object.keys(k.results), res = k.results;
+			const winners = ids.filter((id) => res[id].net > 0), best = ids.reduce((m, id) => Math.max(m, res[id].cat), -1);
+			if (!dealerQualifies(dh)) announce('pknoqualify', "The dealer doesn't qualify!");
+			if (best === 5) announce('pkstraightflush', 'Straight flush!');
+			else if (best === 4) announce('pktrips', 'Three of a kind!');
+			if (winners.length) {
+				best >= 3 ? sfx.bigWin() : sfx.win();
+				confetti({ count: best >= 4 ? 260 : 120 });
+				if (dealerQualifies(dh) && best < 4) announce('winner', 'We have a winner!');
+			} else if (ids.some((id) => k.seats[id].decision !== 'fold')) {
+				sfx.lose();
+				announce('house', 'The house wins this one!');
+			}
+		}
+		if (k.phase === 'betting' && k.no !== pk0.no && !S.game.ended && !k.closed && S.game.no === prev.game.no) announce('pkplace', 'The poker table is open. Place your bets!');
+	}
+	function pkDealerShown(k, now) {
+		if (!k.dealer) return [];
+		if (k.phase !== 'reveal' && k.phase !== 'result') return [null, null, null];
+		if (k.phase === 'result') return k.dealer.cards;
+		const n = now < k.revealAt ? 0 : Math.min(3, 1 + Math.floor((now - k.revealAt) / k.step));
+		return k.dealer.cards.map((c, i) => (i < n ? c : null));
+	}
+	let pkSeen = {}, pkSeenNo = null;
+	function pkCards(key, cards, delays) {
+		const fresh = !Object.prototype.hasOwnProperty.call(pkSeen, key), before = pkSeen[key];
+		pkSeen[key] = cards.map((c) => (c == null ? 'x' : c)).join(',');
+		const was = before ? before.split(',') : [];
+		return cards
+			.map((c, i) => {
+				const same = was[i] === (c == null ? 'x' : String(c));
+				if (same) return cardHTML(c, '');
+				const d = delays ? delays[i] || 0 : 0;
+				if (tvGame === 'pk' && !first && (delays || !fresh) && c != null) d > 0 ? setTimeout(() => sfx.card(), d) : sfx.card();
+				return d > 0 ? cardHTML(c, 'new').replace('<span class="pcard', `<span style="animation-delay:${Math.round(d)}ms" class="pcard`) : cardHTML(c, 'new');
+			})
+			.join('');
+	}
+	function renderPkTable() {
+		const k = S.pk, now = live.clock(), seats = k.seats || {}, ids = Object.keys(seats), n = ids.length, resolved = k.phase === 'result';
+		if (pkSeenNo !== k.no) {
+			pkSeen = {};
+			pkSeenNo = k.no;
+		}
+		// the deal: three rounds of a card each, the dealer last
+		const since = now - (k.dealtAt || 0), dealing = k.dealtAt && since < k.dealMs;
+		const at = (idx) => (dealing ? Math.max(0, idx * 140 - since) : 0);
+		const dc = pkDealerShown(k, now), all = dc.length === 3 && dc.every((c) => c != null);
+		$('#tvPkDealer').innerHTML = k.dealer ? pkCards('d', dc, dealing ? [at(n), at(2 * n + 1), at(3 * n + 2)] : null) : '';
+		const dh = all ? pokerHand(dc) : null;
+		$('#tvPkDealerVal').innerHTML = dh ? `<span class="bjVal${dealerQualifies(dh) ? '' : ' bust'}">${dh.name}</span>` : '';
+		let msg = '';
+		if (S.game.ended) msg = '🏆 Prize time!';
+		else if (k.phase === 'betting') msg = k.closed ? 'No more hands this round' : 'Place your bets!';
+		else if (k.phase === 'deciding') msg = 'Play or fold?';
+		else if (resolved && dh) msg = dealerQualifies(dh) ? `Dealer has ${dh.name}` : "DEALER DOESN'T QUALIFY — ANTES WIN";
+		$('#tvPkMsg').textContent = msg;
+		$('#pkTable .bjtFelt').classList.toggle('open', k.phase === 'betting');
+		const el = $('#tvPkSeats');
+		el.classList.toggle('many', (n || Object.keys(k.bets).length) > 10);
+		if (k.phase === 'betting') {
+			const bettors = Object.keys(k.bets);
+			el.innerHTML = bettors.length
+				? bettors
+						.map((pid) => {
+							const p = playerOf(pid), b = k.bets[pid];
+							return p ? `<div class="bjtSeat" style="${chipVars(p.color)}"><div class="bjtName"><span class="chipdot sm"></span>${esc(p.name)}</div><div class="bjtBet">${m$(b.ante + b.pair)}</div><div class="bjtMeta">${b.ante ? 'Ante ' + m$(b.ante) : ''}${b.ante && b.pair ? ' · ' : ''}${b.pair ? 'Pair Plus ' + m$(b.pair) : ''}</div></div>` : '';
+						})
+						.join('')
+				: '';
+			return fitSeats(el);
+		}
+		el.innerHTML = ids
+			.map((pid, i) => {
+				const p = playerOf(pid), st = seats[pid];
+				if (!p) return '';
+				const res = resolved && k.results ? k.results[pid] : null, h = pokerHand(st.cards);
+				const delays = dealing ? [at(i), at(n + 1 + i), at(2 * (n + 1) + i)] : null;
+				const bets = [st.ante ? 'Ante ' + m$(st.ante) : '', st.pair ? 'Pair+ ' + m$(st.pair) : '', st.play ? 'Play ' + m$(st.play) : ''].filter(Boolean).join(' · ');
+				const tags = [];
+				if (res) {
+					if (res.outcome) tags.push(`<span class="pkTag ${['win', 'noqualify'].indexOf(res.outcome) >= 0 ? 'gold' : res.outcome === 'push' ? '' : 'red'}">${PK_OUTCOME[res.outcome]}</span>`);
+					if (res.bonus) tags.push(`<span class="pkTag gold">BONUS ${res.bonus}:1</span>`);
+					if (res.pairPays) tags.push(`<span class="pkTag gold">PAIR+ ${res.pairPays}:1</span>`);
+					else if (st.pair) tags.push('<span class="pkTag red">PAIR+ LOST</span>');
+				} else if (st.decision === 'play') tags.push('<span class="pkTag gold">PLAYS</span>');
+				else if (st.decision === 'fold') tags.push('<span class="pkTag red">FOLDS</span>');
+				else if (st.decision === 'none') tags.push('<span class="pkTag">PAIR PLUS</span>');
+				const net = res ? `<div class="bjtNet ${res.net > 0 ? 'up' : 'down'}">${res.net > 0 ? '+' + m$(res.net) : res.net === 0 ? 'even' : '−' + m$(-res.net)}</div>` : '';
+				const cls = (st.decision == null && k.phase === 'deciding' ? ' turn' : '') + (st.decision === 'fold' ? ' folded' : '') + (res && res.net > 0 ? ' won' : '');
+				return `<div class="bjtSeat${cls}" style="${chipVars(p.color)}"><div class="bjtName"><span class="chipdot sm"></span>${esc(p.name)}</div><div class="bjtHand"><div class="hand">${pkCards(pid, st.cards, delays)}</div><div class="bjtMeta"><span class="bjVal${h.cat >= 3 ? ' bj' : ''}">${h.name}</span> ${bets}</div></div><div class="pkTags">${tags.join('')}</div>${net}</div>`;
+			})
+			.join('');
+		fitSeats(el);
+	}
+	function pkStatus() {
+		const k = S.pk, n = k.seats ? Object.keys(k.seats).length : Object.keys(k.bets).length;
+		const ball = $('#ball'), big = $('#sBig'), small = $('#sSmall');
+		ball.className = 'ball empty';
+		ball.textContent = '♠';
+		let t, sm = `Poker hand ${k.no} · ${n} player${n === 1 ? '' : 's'}`;
+		if (S.game.ended) [t, sm] = ['Round over', 'Prize time! The next round starts soon'];
+		else if (k.phase === 'betting') {
+			t = k.closed ? "Time's up" : 'Place your bets';
+			sm = k.closed ? 'No more poker hands this round' : k.closesAt ? 'Bet on your phone before the cards come out' : `Three Card Poker · the ${S.settings.pkBetSeconds}s countdown starts with the first bet`;
+		} else if (k.phase === 'deciding') {
+			const left = Object.keys(k.seats).filter((id) => k.seats[id].decision == null).length;
+			[t, sm] = ['Play or fold?', `${sm} · ${left} still to decide`];
+		} else if (k.phase === 'reveal') t = 'The dealer turns over…';
+		else {
+			const won = Object.keys(k.results || {}).filter((id) => k.results[id].net > 0).length;
+			[t, sm] = [$('#tvPkMsg').textContent || 'Hand over', `${won} winner${won === 1 ? '' : 's'} · poker hand ${k.no}`];
+		}
+		big.textContent = t;
+		small.textContent = sm;
+	}
+	/** a small line in the corner about the game the TV isn't showing */
+	function otherGame() {
+		const el = $('#otherGame'), r = S.round, b = S.bj, k = S.pk, parts = [];
+		let html = '';
+		if (tvGame !== 'roulette') {
+			const busy = r.phase !== 'betting' || Object.keys(r.bets).length;
+			if (busy) {
+				const winners = r.payouts ? Object.keys(r.payouts).filter((k) => r.payouts[k].win > 0).length : 0;
+				const what = r.phase === 'betting' ? 'bets are open' : r.phase === 'closed' ? 'no more bets' : r.phase === 'spinning' ? 'spinning…' : `<b>${lbl(r.result)}</b> ${colorOf(r.result)} · ${winners} winner${winners === 1 ? '' : 's'}`;
+				parts.push(`🎡 Roulette · spin ${r.no}: ${what}`);
+			}
+		}
+		if (tvGame !== 'bj' && (b.seats || Object.keys(b.bets).length)) {
+			const n = b.seats ? Object.keys(b.seats).length : Object.keys(b.bets).length;
+			const what = b.phase === 'betting' ? `${n} betting` : b.phase === 'insurance' ? 'insurance?' : b.phase === 'playing' ? `${n} playing` : b.phase === 'dealer' ? 'the dealer plays' : `<b>${esc($('#tvBjMsg').textContent || valueText(b.dealer.cards))}</b>`;
+			parts.push(`🃏 Blackjack · hand ${b.no}: ${what}`);
+		}
+		if (tvGame !== 'pk' && (k.seats || Object.keys(k.bets).length)) {
+			const n = k.seats ? Object.keys(k.seats).length : Object.keys(k.bets).length;
+			const what = k.phase === 'betting' ? `${n} betting` : k.phase === 'deciding' ? `${n} deciding` : k.phase === 'reveal' ? 'the dealer turns over' : `<b>${esc($('#tvPkMsg').textContent || '')}</b>`;
+			parts.push(`♠ Poker · hand ${k.no}: ${what}`);
+		}
+		html = parts.join(' &nbsp;·&nbsp; ');
+		el.hidden = !html;
+		if (html) el.innerHTML = html;
+	}
+
+	// ---------------------------------------------------------------- drawing
+	function render() {
+		const r = S.round;
+		const marker = r.phase === 'result' ? r.result : null;
+		board.renderWin(marker);
+		board.renderChips(r.bets, S.players, { marker });
+		joinQR();
+
+		const ball = $('#ball'), big = $('#sBig'), small = $('#sSmall'), pays = r.payouts || {};
+		if (r.phase === 'result') {
+			const [b, sm] = describe(r.result), winners = Object.values(pays).filter((x) => x.win > 0).length;
+			ball.className = 'ball ' + colorOf(r.result);
+			ball.textContent = lbl(r.result);
+			big.textContent = b;
+			const won = Object.values(pays).reduce((t, x) => t + x.win, 0);
+			small.innerHTML = `${sm} · <b>${winners}</b> winner${winners === 1 ? '' : 's'}${won ? ' · ' + m$(won) + ' won' : ''}`;
+		} else {
+			ball.className = 'ball empty';
+			ball.textContent = '?';
+			if (S.game.ended) {
+				big.textContent = 'Round over';
+				small.textContent = 'Prize time! The next round starts soon';
+			} else if (r.phase === 'betting') {
+				big.textContent = 'Place your bets';
+				small.textContent = S.settings.auto
+					? r.closesAt
+						? 'Bet on your phone before the countdown ends'
+						: `Bet on your phone · the ${S.settings.countdownSeconds}s countdown starts with the first bet`
+					: 'Bet on your phone';
+			} else if (r.phase === 'closed') {
+				big.textContent = S.game.closing ? 'Final spin!' : 'No more bets';
+				small.textContent = r.spinAt ? 'The wheel is about to spin…' : 'Waiting for the wheel…';
+			} else {
+				big.textContent = S.game.closing ? 'The final spin…' : 'Spinning…';
+				small.textContent = `Spin ${r.no} · good luck!`;
+			}
+		}
+		const isBj = tvGame === 'bj', isPk = tvGame === 'pk';
+		$('#board').style.visibility = isBj || isPk ? 'hidden' : '';
+		$('#bjTable').hidden = !isBj;
+		$('#pkTable').hidden = !isPk;
+		document.querySelectorAll('.gameBtn').forEach((b) => b.classList.toggle('on', b.dataset.g === tvGame));
+		renderBjTable();
+		renderPkTable();
+		if (isBj) bjStatus();
+		else if (isPk) pkStatus();
+		otherGame();
+		const H = S.history;
+		$('#histLabel').textContent = `Last numbers · spin ${r.no}`;
+		$('#history').innerHTML = H.length
+			? H.map((h, i) => `<span class="hb ${colorOf(h.n)}${i === 0 ? ' first' : ''}">${lbl(h.n)}</span>`).join('')
+			: '<span class="muted" style="font-style:italic;font-size:13px">No spins yet tonight</span>';
+		renderLeaderboard();
+	}
+
+	// the join QR: drawn once per address; the big card follows the admin page's switch (J here flips it)
+	let qrFor = null, wifiFor = null, wifiQrFor = null, joinLocal = null, joinSetting = null;
+	function joinQR() {
+		const url = 'http://' + S.join;
+		if (qrFor !== url) {
+			qrFor = url;
+			const svg = qrSVG(url);
+			$('#joinQR').innerHTML = $('#joinBigQR').innerHTML = svg;
+			$('#joinAddr').textContent = $('#joinBigAddr').textContent = S.join;
+		}
+		const wifi = S.settings.wifiName || '', wq = S.wifiQr || ''; // a phone on another Wi-Fi can't reach the server at all
+		if (wifiFor !== wifi || wifiQrFor !== wq) {
+			wifiFor = wifi;
+			wifiQrFor = wq;
+			let svg = '';
+			try {
+				if (wq) svg = qrSVG(wq); // scanning it joins the Wi-Fi (WIFI_PASSWORD in .env)
+			} catch {}
+			$('#joinBig').classList.toggle('two', !!svg);
+			$('#joinBigWifiStep').hidden = !svg;
+			$('#joinBigWifiQR').innerHTML = $('#joinWifiQR').innerHTML = svg;
+			$('#joinWifiQR').hidden = !svg; // the small one in the header too: the Wi-Fi first, then the game
+			$('#joinLabel').textContent = svg ? `📶 ${wifi.length <= 12 ? wifi + ' ' : ''}Wi-Fi, then the game` : 'Join on your phone';
+			$('#joinBigWifiNet').textContent = svg ? '📶 ' + wifi : '';
+			$('#joinBigWifi').hidden = !wifi || !!svg; // the name alone, when there's no Wi-Fi QR
+			$('#joinBigWifiName').textContent = wifi;
+			$('#joinBigSub').textContent = svg ? 'Scan 1 to join the Wi-Fi, then 2 to open the game · then type the code the host gives you' : wifi ? 'Join that Wi-Fi first (the host has the password) · then type the code the host gives you' : 'Same Wi-Fi as the TV · then type the code the host gives you';
+		}
+		if (joinSetting !== S.settings.showJoin) {
+			joinSetting = S.settings.showJoin;
+			joinLocal = null; // the admin page has the last word
+		}
+		$('#joinBig').hidden = !(joinLocal != null ? joinLocal : S.settings.showJoin);
+	}
+	addEventListener('keydown', (e) => {
+		if (e.key.toLowerCase() !== 'j' || !S) return;
+		joinLocal = !(joinLocal != null ? joinLocal : S.settings.showJoin);
+		joinQR();
+	});
+
+	function renderLeaderboard() {
+		const el = $('#lb'), list = ranked(S.players), r = S.round, pays = r.phase === 'result' && tvGame === 'roulette' ? r.payouts || {} : {};
+		const bjRes = tvGame === 'bj' && S.bj.phase === 'result' ? S.bj.results || {} : tvGame === 'pk' && S.pk.phase === 'result' ? S.pk.results || {} : {};
+		if (!list.length) {
+			el.innerHTML = '<div class="empty">No players yet — add them on the admin page</div>';
+			return;
+		}
+		el.classList.toggle('compact', list.length > 15);
+		el.innerHTML = list
+			.map((p) => {
+				const x = pays[p.id], y = bjRes[p.id], medal = medalFor(p, list);
+				let sub = '';
+				if (x) sub = x.win > 0 ? `<span class="up">+${m$(x.win)} this spin</span>` : `<span class="down">−${m$(x.lost)} this spin</span>`;
+				else if (y) sub = y.net > 0 ? `<span class="up">+${m$(y.net)} this hand</span>` : y.net < 0 ? `<span class="down">−${m$(-y.net)} this hand</span>` : 'push this hand';
+				else if (p.onTable) sub = `${m$(p.onTable)} on the table`;
+				return `<div class="lbRow r${p.rank}${(x && x.win > 0) || (y && y.net > 0) ? ' won' : ''}" style="${chipVars(p.color)}">
+					<span class="rk">${medal ? `<span class="medal">${medal}</span>` : ordinal(p.rank)}</span>
+					<span class="chipdot sm"></span>
+					<span class="nm"><span style="overflow:hidden;text-overflow:ellipsis">${esc(p.name)}</span>${p.streak >= 2 ? `<span class="streak${p.streak >= 3 ? ' hot' : ''}" title="wins in a row">🔥${p.streak}</span>` : ''}<span class="dot${p.online ? ' on' : ''}"></span></span>
+					<span class="tot">${m$(p.total)}</span>
+					<span class="sub">${sub}</span>
+				</div>`;
+			})
+			.join('');
+	}
+
+	// ---------------------------------------------------------------- someone won: the fun text
+	let celeFor = null, celeUntil = 0;
+	function celebrate() {
+		const r = S.round, n = r.result, pays = r.payouts || {}, el = $('#cele');
+		const byId = new Map(S.players.map((p) => [p.id, p]));
+		const winners = Object.entries(pays)
+			.filter(([, x]) => x.win > 0)
+			.map(([id, x]) => ({ p: byId.get(id), win: x.win, staked: x.staked }))
+			.filter((w) => w.p)
+			.sort((a, b) => b.win - a.win);
+		// streaks: the longest one still going (3+), and the longest one that just ended
+		const hot = Object.entries(pays).filter(([, x]) => x.streak >= 3).map(([id, x]) => ({ p: byId.get(id), n: x.streak })).filter((h) => h.p).sort((a, b) => b.n - a.n)[0];
+		const ended = Object.entries(pays).filter(([, x]) => x.streakEnded >= 3).map(([id, x]) => ({ p: byId.get(id), n: x.streakEnded })).filter((h) => h.p).sort((a, b) => b.n - a.n)[0];
+		const endedLine = ended ? `<div class="ceEnded">💧 ${esc(ended.p.name)}'s ${ended.n}-win streak is over!</div>` : '';
+		if (!winners.length) {
+			if (!Object.keys(pays).length) return false; // nobody played this spin
+			el.className = 'cele quiet';
+			el.removeAttribute('style');
+			el.innerHTML = `<div class="ceHype">${pick(HOUSE)}</div><div class="ceSub">Nobody had ${lbl(n)} — there's always the next spin!</div>${endedLine}`;
+			el.hidden = false;
+			sfx.lose();
+			setTimeout(() => {
+				announce('house', 'The house wins this one!');
+				if (ended) announce('streakover', `${ended.p.name}'s streak is over!`);
+			}, 600);
+			return true;
+		}
+		const top = winners[0], straight = !!(r.bets['n' + lbl(n)] || {})[top.p.id];
+		const big = straight || top.win >= Math.max(200, top.staked * 10);
+		const leader = ranked(S.players)[0];
+		const tookLead = leader && leader.id !== leaderBefore && winners.some((w) => w.p.id === leader.id);
+		el.className = 'cele' + (big ? ' big' : '');
+		el.setAttribute('style', chipVars(top.p.color));
+		el.innerHTML = `
+			<div class="ceHype">${pick(big ? (straight ? STRAIGHT : BIG) : HYPE)}</div>
+			<div class="ceTitle"><span class="chipdot"></span>${esc(top.p.name)} wins ${m$(top.win)}!</div>
+			${straight ? `<div class="ceSub">Straight up on ${lbl(n)} — 35 to 1!</div>` : ''}
+			${hot ? `<div class="ceStreak">🔥 ${esc(hot.p.name)} is ON FIRE — ${hot.n} wins in a row!</div>` : ''}
+			${tookLead ? `<div class="ceLead">👑 ${esc(leader.name)} takes the lead!</div>` : ''}
+			${winners.length > 1 ? `<div class="ceOthers">Also winning: ${winners.slice(1, 7).map((w) => `${esc(w.p.name)} ${m$(w.win)}`).join(' · ')}${winners.length > 7 ? ` and ${winners.length - 7} more` : ''}</div>` : ''}
+			${endedLine}`;
+		el.hidden = false;
+		big ? sfx.bigWin() : sfx.win();
+		confetti({ count: big ? 260 : 140 });
+		setTimeout(() => {
+			const said = `${top.p.name} wins ${spokenMoney(top.win)}!${tookLead ? ' And takes the lead!' : ''}`; // the browser's voice, with no clips
+			if (big) announce(straight ? 'straight' : 'bigwin', said); // "Straight up!" … then "Chloe wins!"
+			announcePlayer(top.p.voice, 'win', big ? null : 'winner', big ? null : said);
+			if (hot) {
+				// "Alex is on fire!" … "Four in a row!"
+				announcePlayer(hot.p.voice, 'fire', 'fire', `${hot.p.name} is on fire!`);
+				announce(hot.n <= 5 ? 'row' + hot.n : 'rowmore', `${hot.n} in a row!`);
+			}
+			if (tookLead) announcePlayer(leader.voice, 'lead', 'lead');
+			if (ended) announce('streakover', `${ended.p.name}'s streak is over!`);
+		}, 900);
+		return true;
+	}
+
+	const winWhere = (w) => (w.game === 'bj' ? 'at blackjack' : w.game === 'pk' ? 'at poker' : 'on ' + lbl(w.n));
+	// ---------------------------------------------------------------- the round is over: the podium
+	let overFor = null;
+	function showOver() {
+		const g = S.game, st = g.standings || [], top = st.length ? st[0].balance : 0;
+		const winners = st.filter((s) => s.balance === top && top > 0);
+		const pod = (s, place) =>
+			s
+				? `<div class="pod p${place}" style="${chipVars(s.color)}"><span class="medal">${['🥇', '🥈', '🥉'][place - 1]}</span><span class="chipdot"></span><b>${esc(s.name)}</b><span class="amt">${m$(s.balance)}</span><div class="block">${place}</div></div>`
+				: '<div class="pod"></div>';
+		$('#overBox').innerHTML = `
+			<div class="label" style="font-size:16px">Round ${g.no} is over</div>
+			<h1>🏆 ${winners.length ? esc(winners.map((w) => w.name).join(' & ')) + (winners.length > 1 ? ' win!' : ' wins!') : 'Round over'}</h1>
+			<div class="podium">${pod(st[1], 2)}${pod(st[0], 1)}${pod(st[2], 3)}</div>
+			${st.length > 3 ? `<div class="overRest">${st.slice(3, 10).map((s, i) => `${ordinal(i + 4)} <b>${esc(s.name)}</b> ${m$(s.balance)}`).join(' · ')}</div>` : ''}
+			${g.biggestWin || (g.bestStreak && g.bestStreak.n >= 3) ? `<div class="overAwards">${g.biggestWin ? `<span>💰 Biggest win: <b>${esc(g.biggestWin.name)}</b> ${m$(g.biggestWin.amount)} ${winWhere(g.biggestWin)}</span>` : ''}${g.bestStreak && g.bestStreak.n >= 3 ? `<span>🔥 Longest streak: <b>${esc(g.bestStreak.name)}</b>, ${g.bestStreak.n} wins in a row</span>` : ''}</div>` : ''}
+			<div class="overNote">🎁 Prize time! The next round starts soon</div>`;
+		$('#over').hidden = false;
+		if (overFor !== g.endedAt) {
+			overFor = g.endedAt;
+			sfx.fanfare();
+			confetti({ count: 320, duration: 5000 });
+			setTimeout(() => confetti({ count: 200, duration: 4500 }), 3500);
+			if (winners.length)
+				setTimeout(() => {
+					announce('over', `Round over! ${winners.map((w) => w.name).join(' and ')} ${winners.length > 1 ? 'win' : 'wins'} the round with ${spokenMoney(top)}!`);
+					for (const w of winners.slice(0, 3)) announcePlayer((S.players.find((p) => p.id === w.id) || {}).voice, 'round'); // "Chloe wins the round!"
+				}, 1600);
+		}
+	}
+
+	// ---------------------------------------------------------------- the ticker: time left, who's leading
+	let tkIdx = -1, tkNext = 0, lastLeft = null;
+	const said = new Set();
+	function tickerMessages(now) {
+		const g = S.game, list = ranked(S.players), msgs = [];
+		if (g.ended) return ['🏆 Round over — prize time!'];
+		if (g.closing) msgs.push(tvGame !== 'roulette' ? '🔔 LAST HAND — the round ends after this one!' : '🔔 FINAL SPIN — the round ends after this one!');
+		else if (g.endsAt) {
+			const left = g.endsAt - now, mins = Math.ceil(left / 60000);
+			if (left <= 60000) msgs.push('⏰ LAST MINUTE! Get your bets on!');
+			else if (mins <= 5) msgs.push(`⏰ Hurry — only ${mins} minutes left to win!`);
+			else if (mins <= 15) msgs.push(`⏰ Only ${mins} minutes left to win the round!`);
+			else if (mins <= 60) msgs.push(`⏰ ${mins} minutes left to top the leaderboard`);
+			else msgs.push(`⏰ Round ${g.no} ends at ${clockTime(g.endsAt)} — the top balance wins the prize!`);
+		} else msgs.push(`🏆 Round ${g.no}: the top balance wins the prize`);
+		if (list.length && list[0].total > 0) {
+			const [a, b] = list;
+			if (b && a.total === list[list.length - 1].total) msgs.push(`🎲 Everyone is level on ${m$(a.total)} — who'll take the lead?`);
+			else if (b && a.total === b.total) msgs.push(`⚔️ ${a.name} and ${b.name} are tied for the lead on ${m$(a.total)}!`);
+			else msgs.push(`👑 ${a.name} leads with ${m$(a.total)}${b ? ` — ${m$(a.total - b.total)} ahead of ${b.name}` : ''}`);
+			if (b && a.total > b.total) msgs.push(`🔥 ${b.name} is only ${m$(a.total - b.total)} behind — one good spin could do it!`);
+			const last = list[list.length - 1];
+			if (list.length > 2 && last.total < a.total) msgs.push(`💪 Don't give up, ${last.name} — a straight up pays 35 to 1!`);
+		}
+		const onFire = list.filter((p) => p.streak >= 3).sort((a, b) => b.streak - a.streak)[0];
+		if (onFire) msgs.push(`🔥 ${onFire.name} is on fire — ${onFire.streak} wins in a row! Can anyone stop the streak?`);
+		const bs = g.bestStreak;
+		if (bs && bs.n >= 3 && !(onFire && onFire.id === bs.id && onFire.streak === bs.n)) msgs.push(`🏅 Longest streak this round: ${bs.name}, ${bs.n} wins in a row`);
+		if (g.biggestWin) msgs.push(`💰 Biggest win this round: ${g.biggestWin.name}, ${m$(g.biggestWin.amount)} ${winWhere(g.biggestWin)}`);
+		return msgs;
+	}
+	function ticker(now) {
+		const g = S.game, el = $('#ticker'), left = g.endsAt ? g.endsAt - now : null;
+		const msgs = tickerMessages(now);
+		// the urgent message (time running out) always shows first and stays longer
+		if (performance.now() >= tkNext) {
+			tkIdx = (tkIdx + 1) % msgs.length;
+			const m = $('#tkMsg');
+			m.classList.add('fade');
+			setTimeout(() => {
+				m.textContent = msgs[tkIdx % msgs.length] || '';
+				m.classList.remove('fade');
+			}, 400);
+			tkNext = performance.now() + (tkIdx === 0 ? 9000 : 6000);
+		}
+		const hot = !g.ended && (g.closing || (left != null && left <= 5 * 60000));
+		el.className = hot ? 'hot' : !g.ended && left != null && left <= 15 * 60000 ? 'warm' : '';
+		$('#tkTime').textContent = g.ended ? `Round ${g.no} over` : g.closing ? 'FINAL SPIN' : left != null ? `Round ${g.no} · ends ${clockTime(g.endsAt)} · ${timeLeft(left)} left` : `Round ${g.no}`;
+		// "only 10 minutes left!" out loud
+		if (left != null && !g.ended && !g.closing) {
+			for (const mins of [30, 15, 10, 5, 1]) {
+				const key = `${g.endsAt}:${mins}`, at = mins * 60000;
+				if (said.has(key) || left > at) continue;
+				said.add(key);
+				if (lastLeft != null && lastLeft > at) {
+					// crossed it just now (not already past it when the page opened)
+					sfx.bell();
+					announce('min' + mins, mins === 1 ? 'Only one minute left to win the round!' : `Only ${mins} minutes left to win the round!`);
+				}
+			}
+			lastLeft = left;
+		}
+	}
+
+	// ---------------------------------------------------------------- every frame: countdown, wheel, win text
+	let wheelKey = null, shownFor = null, lastBeep = null, lateJoin = false, bjDealerSeen = null, pkDealerSeen = null;
+	function tick() {
+		if (S) {
+			const r = S.round, g = S.game, now = live.clock(), b = S.bj, k = S.pk, isBj = tvGame === 'bj', isPk = tvGame === 'pk', isRl = tvGame === 'roulette';
+			const cd = $('#countdown');
+			const until = isBj ? (b.phase === 'betting' ? b.closesAt : b.phase === 'insurance' ? b.insuranceEndsAt : b.phase === 'playing' ? b.turnEndsAt : null) : isPk ? (k.phase === 'betting' ? k.closesAt : k.phase === 'deciding' ? k.turnEndsAt : null) : r.phase === 'betting' ? r.closesAt : null;
+			$('#countdown .label').textContent = isBj ? (b.phase === 'betting' ? 'Cards in' : b.phase === 'insurance' ? 'Insurance' : 'Time to play') : isPk ? (k.phase === 'betting' ? 'Cards in' : 'Time to decide') : 'Bets close in';
+			if (isPk) {
+				// the dealer's cards turned over, one by one
+				const shownPk = k.no + ':' + pkDealerShown(k, now).map((c) => (c == null ? 'x' : c)).join(',');
+				if (shownPk !== pkDealerSeen) {
+					pkDealerSeen = shownPk;
+					renderPkTable();
+					pkStatus();
+				}
+			}
+			if (isBj) {
+				// the dealer turning cards over, one by one
+				const shown = b.no + ':' + dealerShown(b, now).map((c) => (c == null ? 'x' : c)).join(',');
+				if (shown !== bjDealerSeen) {
+					bjDealerSeen = shown;
+					renderBjTable();
+					bjStatus();
+				}
+			}
+			if (until) {
+				const secs = Math.max(0, Math.ceil((until - now) / 1000));
+				const text = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+				if ($('#cdVal').textContent !== text) $('#cdVal').textContent = text;
+				cd.classList.toggle('hurry', secs <= 10);
+				cd.hidden = false;
+				if (secs <= 5 && secs > 0 && lastBeep !== `${until}:${secs}`) {
+					lastBeep = `${until}:${secs}`;
+					sfx.beep(secs <= 2);
+				}
+			} else cd.hidden = true;
+			$('#nmb').hidden = !isRl || !(r.phase === 'closed' && (r.spinAt || now - (r.closedAt || 0) < 4000));
+
+			// the wheel (only while the TV shows roulette)
+			const sp = r.spin, show = isRl && !!sp && (r.phase === 'spinning' || r.phase === 'result') && now < sp.startedAt + sp.duration + 3000;
+			$('#wheelOv').hidden = !show;
+			if (show) {
+				if (wheelKey !== sp.startedAt) {
+					wheelKey = sp.startedAt;
+					lateJoin = now - sp.startedAt >= sp.duration * 0.75; // opened after the ball had landed: don't call it again
+					$('#wheelResult').innerHTML = '';
+				}
+				const p = drawWheel(sp, now - sp.startedAt);
+				spinSound.frame(sp.startedAt, p, now, sp.startedAt + landAfter(sp), { kind: S.settings.ballSound, timing: S.settings.ballTiming });
+				if (p.landed && shownFor !== sp.startedAt) {
+					shownFor = sp.startedAt;
+					const [b, sm] = describe(sp.result);
+					$('#wheelResult').innerHTML = `<span class="ball ${colorOf(sp.result)}">${lbl(sp.result)}</span><span><b>${b}</b><small>${sm}</small></span>`;
+					if (!lateJoin) announce('n' + lbl(sp.result), spokenNumber(sp.result));
+				}
+			} else spinSound.stop();
+
+			// the win text: after the wheel has gone (or straight away for a real wheel)
+			const cele = $('#cele');
+			if (r.phase === 'result' && celeFor !== r.resolvedAt && isRl) {
+				const startAt = sp ? sp.startedAt + sp.duration + 3000 : r.resolvedAt;
+				if (now >= startAt) {
+					celeFor = r.resolvedAt;
+					if (celebrate()) celeUntil = performance.now() + 6500;
+				}
+			}
+			if (!cele.hidden && (performance.now() > celeUntil || r.phase !== 'result')) cele.hidden = true;
+
+			// the round is over: the podium, once the last spin's win text has had its moment
+			if (g.ended) {
+				const lastSpin = r.phase === 'result' && Math.abs(r.resolvedAt - g.endedAt) < 2000;
+				const showAt = lastSpin ? (sp ? sp.startedAt + sp.duration + 3000 : r.resolvedAt) + (r.payouts && Object.keys(r.payouts).length ? 6500 : 0) : g.endedAt;
+				if (now >= showAt && $('#over').hidden) showOver();
+			} else $('#over').hidden = true;
+
+			ticker(now);
+		}
+		requestAnimationFrame(tick);
+	}
+	requestAnimationFrame(tick);
+
+	const fs = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen().catch(() => {}) : null);
+	$('#bFS').addEventListener('click', fs);
+	addEventListener('keydown', (e) => e.key.toLowerCase() === 'f' && fs());
+	addEventListener('resize', () => S && render());
+</script>
+</body>
+</html>

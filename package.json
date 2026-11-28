@@ -1,0 +1,15 @@
+{
+  "name": "casinonight",
+  "private": true,
+  "version": "1.0.0",
+  "description": "CasinoNight: roulette, blackjack and Three Card Poker for a party - a TV screen, betting on phones, and an admin page",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "announcer": "node scripts/announcer.js",
+    "sounds": "node scripts/sounds.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
